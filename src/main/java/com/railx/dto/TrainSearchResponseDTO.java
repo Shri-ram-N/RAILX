@@ -2,11 +2,9 @@ package com.railx.dto;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 import com.railx.model.enums.TrainRunStatus;
 import com.railx.model.enums.TrainType;
-import com.railx.model.enums.TravelClass;
 
 public class TrainSearchResponseDTO {
     private Long trainRunId;
@@ -20,14 +18,12 @@ public class TrainSearchResponseDTO {
     private String destinationStationName;
     private LocalDateTime departureDatetime;
     private LocalDateTime arrivalDatetime;
-    private List<String> routeStations;
-    private List<TravelClass> trainClasses;
     private TrainRunStatus status;
 
     public TrainSearchResponseDTO() {
     }
 
-    public TrainSearchResponseDTO(Long trainRunId, String trainNumber, String trainName, TrainType trainType, LocalDate journeyDate, String sourceStationCode, String sourceStationName, String destinationStationCode, String destinationStationName, LocalDateTime departureDatetime, LocalDateTime arrivalDatetime, List<String> routeStations, List<TravelClass> trainClasses, TrainRunStatus status) {
+    public TrainSearchResponseDTO(Long trainRunId, String trainNumber, String trainName,TrainType trainType, LocalDate journeyDate, String sourceStationCode,String sourceStationName, String destinationStationCode,String destinationStationName, LocalDateTime departureDatetime,LocalDateTime arrivalDatetime, TrainRunStatus status) {
         this.trainRunId = trainRunId;
         this.trainNumber = trainNumber;
         this.trainName = trainName;
@@ -39,41 +35,39 @@ public class TrainSearchResponseDTO {
         this.destinationStationName = destinationStationName;
         this.departureDatetime = departureDatetime;
         this.arrivalDatetime = arrivalDatetime;
-        this.routeStations = routeStations;
-        this.trainClasses = trainClasses;
         this.status = status;
     }
 
-    public LocalDateTime getArrivalDatetime() {
-        return arrivalDatetime;
+    public Long getTrainRunId() {
+        return trainRunId;
     }
 
-    public void setArrivalDatetime(LocalDateTime arrivalDatetime) {
-        this.arrivalDatetime = arrivalDatetime;
+    public void setTrainRunId(Long trainRunId) {
+        this.trainRunId = trainRunId;
     }
 
-    public LocalDateTime getDepartureDatetime() {
-        return departureDatetime;
+    public String getTrainNumber() {
+        return trainNumber;
     }
 
-    public void setDepartureDatetime(LocalDateTime departureDatetime) {
-        this.departureDatetime = departureDatetime;
+    public void setTrainNumber(String trainNumber) {
+        this.trainNumber = trainNumber;
     }
 
-    public String getDestinationStationCode() {
-        return destinationStationCode;
+    public String getTrainName() {
+        return trainName;
     }
 
-    public void setDestinationStationCode(String destinationStationCode) {
-        this.destinationStationCode = destinationStationCode;
+    public void setTrainName(String trainName) {
+        this.trainName = trainName;
     }
 
-    public String getDestinationStationName() {
-        return destinationStationName;
+    public TrainType getTrainType() {
+        return trainType;
     }
 
-    public void setDestinationStationName(String destinationStationName) {
-        this.destinationStationName = destinationStationName;
+    public void setTrainType(TrainType trainType) {
+        this.trainType = trainType;
     }
 
     public LocalDate getJourneyDate() {
@@ -82,14 +76,6 @@ public class TrainSearchResponseDTO {
 
     public void setJourneyDate(LocalDate journeyDate) {
         this.journeyDate = journeyDate;
-    }
-
-    public List<String> getRouteStations() {
-        return routeStations;
-    }
-
-    public void setRouteStations(List<String> routeStations) {
-        this.routeStations = routeStations;
     }
 
     public String getSourceStationCode() {
@@ -108,52 +94,43 @@ public class TrainSearchResponseDTO {
         this.sourceStationName = sourceStationName;
     }
 
-    public TrainRunStatus getStatus() {
-        return status;
+    public String getDestinationStationCode() {
+        return destinationStationCode;
     }
 
-    public List<TravelClass> getTrainClasses() {
-        return trainClasses;
+    public void setDestinationStationCode(String destinationStationCode) {
+        this.destinationStationCode = destinationStationCode;
+    }
+
+    public String getDestinationStationName() {
+        return destinationStationName;
+    }
+
+    public void setDestinationStationName(String destinationStationName) {
+        this.destinationStationName = destinationStationName;
+    }
+
+    public LocalDateTime getDepartureDatetime() {
+        return departureDatetime;
+    }
+
+    public void setDepartureDatetime(LocalDateTime departureDatetime) {
+        this.departureDatetime = departureDatetime;
+    }
+
+    public LocalDateTime getArrivalDatetime() {
+        return arrivalDatetime;
+    }
+
+    public void setArrivalDatetime(LocalDateTime arrivalDatetime) {
+        this.arrivalDatetime = arrivalDatetime;
+    }
+
+    public TrainRunStatus getStatus() {
+        return status;
     }
 
     public void setStatus(TrainRunStatus status) {
         this.status = status;
     }
-
-    public String getTrainName() {
-        return trainName;
-    }
-
-    public void setTrainClasses(List<TravelClass> trainClasses) {
-        this.trainClasses = trainClasses;
-    }
-
-    public String getTrainNumber() {
-        return trainNumber;
-    }
-
-    public void setTrainName(String trainName) {
-        this.trainName = trainName;
-    }
-
-    public Long getTrainRunId() {
-        return trainRunId;
-    }
-
-    public void setTrainNumber(String trainNumber) {
-        this.trainNumber = trainNumber;
-    }
-
-    public TrainType getTrainType() {
-        return trainType;
-    }
-
-    public void setTrainRunId(Long trainRunId) {
-        this.trainRunId = trainRunId;
-    }
-
-    public void setTrainType(TrainType trainType) {
-        this.trainType = trainType;
-    }
-
 }

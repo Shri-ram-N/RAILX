@@ -1,23 +1,25 @@
 package com.railx.model;
 
+import java.time.LocalDate;
+
 import com.railx.model.enums.Gender;
 
 public class PassengerProfile {
     private Long passengerProfileId;
     private Long userId;
     private String fullName;
-    private Integer age;
+    private LocalDate dateOfBirth;
     private Gender gender;
     private String phone;
 
     public PassengerProfile() {
     }
 
-    public PassengerProfile(Long passengerProfileId, Long userId,String fullName, Integer age,Gender gender, String phone) {
+    public PassengerProfile(Long passengerProfileId, Long userId,String fullName, LocalDate dateOfBirth, Gender gender, String phone) {
         this.passengerProfileId = passengerProfileId;
         this.userId = userId;
         this.fullName = fullName;
-        this.age = age;
+        this.dateOfBirth = dateOfBirth;
         this.gender = gender;
         this.phone = phone;
     }
@@ -46,12 +48,12 @@ public class PassengerProfile {
         this.fullName = fullName;
     }
 
-    public Integer getAge() {
-        return age;
+    public LocalDate getDateOfBirth() {
+        return dateOfBirth;
     }
 
-    public void setAge(Integer age) {
-        this.age = age;
+    public void setDateOfBirth(LocalDate dateOfBirth) {
+        this.dateOfBirth = dateOfBirth;
     }
 
     public Gender getGender() {

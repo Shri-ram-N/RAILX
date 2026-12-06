@@ -48,6 +48,13 @@
             <version>1.5.21</version>
         </dependency>
 
+        <!-- Env File Reading -->
+        <dependency>
+            <groupId>io.github.cdimascio</groupId>
+            <artifactId>dotenv-java</artifactId>
+            <version>3.2.0</version>
+        </dependency>
+
     </dependencies>
 
     <build>
