@@ -5,14 +5,17 @@ import java.time.LocalDateTime;
 
 import com.railx.model.enums.BookingStatus;
 import com.railx.model.enums.PaymentStatus;
+import com.railx.model.enums.TravelClass;
 
 public class Booking {
+
     private Long id;
     private String pnr;
     private Long userId;
     private Long trainRunId;
     private Long sourceStopId;
     private Long destinationStopId;
+    private TravelClass travelClass;
     private BookingStatus bookingStatus;
     private PaymentStatus paymentStatus;
     private BigDecimal totalFare;
@@ -21,13 +24,14 @@ public class Booking {
     public Booking() {
     }
 
-    public Booking(Long id, String pnr, Long userId, Long trainRunId, Long sourceStopId, Long destinationStopId, BookingStatus bookingStatus, PaymentStatus paymentStatus, BigDecimal totalFare, LocalDateTime createdAt) {
+    public Booking(Long id, String pnr, Long userId, Long trainRunId, Long sourceStopId,Long destinationStopId, TravelClass travelClass, BookingStatus bookingStatus,PaymentStatus paymentStatus, BigDecimal totalFare, LocalDateTime createdAt) {
         this.id = id;
         this.pnr = pnr;
         this.userId = userId;
         this.trainRunId = trainRunId;
         this.sourceStopId = sourceStopId;
         this.destinationStopId = destinationStopId;
+        this.travelClass = travelClass;
         this.bookingStatus = bookingStatus;
         this.paymentStatus = paymentStatus;
         this.totalFare = totalFare;
@@ -80,6 +84,14 @@ public class Booking {
 
     public void setDestinationStopId(Long destinationStopId) {
         this.destinationStopId = destinationStopId;
+    }
+
+    public TravelClass getTravelClass() {
+        return travelClass;
+    }
+
+    public void setTravelClass(TravelClass travelClass) {
+        this.travelClass = travelClass;
     }
 
     public BookingStatus getBookingStatus() {

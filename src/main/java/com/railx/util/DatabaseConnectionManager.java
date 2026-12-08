@@ -20,9 +20,7 @@ public class DatabaseConnectionManager {
         this.password = dotenv.get("DB_PASSWORD");
 
         if (jdbcUrl == null || jdbcUrl.isBlank()) throw new IllegalStateException("DB_URL is missing in .env");
-
         if (username == null || username.isBlank()) throw new IllegalStateException("DB_USERNAME is missing in .env");
-
         if (password == null) throw new IllegalStateException("DB_PASSWORD is missing in .env");
     }
 
