@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.railx.dao.TrainDAO;
+import com.railx.dto.SeatAvailabilityDTO;
 import com.railx.dto.TrainRouteStopDTO;
 import com.railx.dto.TrainSearchRequestDTO;
 import com.railx.dto.TrainSearchResponseDTO;
@@ -98,6 +99,29 @@ public class TrainService {
         catch (SQLException e) {
             logger.error("Failed to retrieve available classes for train run ID: {}", trainRunId, e);
             throw new RuntimeException("Unable to retrieve available classes", e);
+        }
+    }
+
+    public SeatAvailabilityDTO getSeatAvailability(Long trainRunId, TravelClass travelClass, int sourceSequence, int destinationSequence) {
+        if (trainRunId == null || trainRunId <= 0) throw new IllegalArgumentException("Invalid train run ID");
+        if (travelClass == null) throw new IllegalArgumentException("Travel class cannot be null");
+        if (sourceSequence <= 0) throw new IllegalArgumentException("Invalid source sequence");
+        if (destinationSequence <= sourceSequence) throw new IllegalArgumentException("Destination sequence must be greater than source sequence");
+
+        try (Connection connection = databaseConnectionManager.getConnection()) {
+            SeatAvailabilityDTO response = trainDAO.getSeatAvailability(connection, trainRunId, travelClass, sourceSequence, destinationSequence);
+
+            if (response == null) {
+                logger.warn("Seat availability not found for train run ID: {}", trainRunId);
+                throw new IllegalArgumentException("Train run not found or not scheduled");
+            }
+
+            logger.info("Retrieved seat availability for train run ID: {}, class: {}",trainRunId, travelClass);
+            return response;
+        } 
+        catch (SQLException e) {
+            logger.error("Failed to retrieve seat availability for train run ID: {}", trainRunId, e);
+            throw new RuntimeException("Unable to retrieve seat availability", e);
         }
     }
 }

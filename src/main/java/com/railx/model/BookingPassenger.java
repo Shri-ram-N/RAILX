@@ -14,11 +14,12 @@ public class BookingPassenger {
     private Gender passengerGender;
     private BookingPassengerStatus reservationStatus;
     private BigDecimal fare;
+    private Integer queuePosition;
 
     public BookingPassenger() {
     }
 
-    public BookingPassenger(Long id, Long bookingId, Long passengerProfileId, String passengerName, Integer passengerAge, Gender passengerGender, BookingPassengerStatus reservationStatus, BigDecimal fare) {
+    public BookingPassenger(Long id, Long bookingId, Long passengerProfileId, String passengerName, Integer passengerAge, Gender passengerGender, BookingPassengerStatus reservationStatus, BigDecimal fare, Integer queuePosition) {
         this.id = id;
         this.bookingId = bookingId;
         this.passengerProfileId = passengerProfileId;
@@ -27,6 +28,7 @@ public class BookingPassenger {
         this.passengerGender = passengerGender;
         this.reservationStatus = reservationStatus;
         this.fare = fare;
+        this.queuePosition = queuePosition;
     }
 
     public Long getId() {
@@ -91,5 +93,13 @@ public class BookingPassenger {
 
     public void setFare(BigDecimal fare) {
         this.fare = fare;
+    }
+
+    public Integer getQueuePosition() {
+        return queuePosition;
+    }
+
+    public void setQueuePosition(Integer queuePosition) {
+        this.queuePosition = queuePosition;
     }
 }

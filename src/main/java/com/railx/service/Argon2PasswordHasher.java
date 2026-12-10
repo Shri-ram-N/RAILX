@@ -5,7 +5,6 @@ import de.mkammerer.argon2.Argon2Factory;
 import de.mkammerer.argon2.Argon2Factory.Argon2Types;
 
 public class Argon2PasswordHasher implements PasswordHasher{
-
     private final Argon2 argon = Argon2Factory.create(Argon2Types.ARGON2id);
     private static final int ITERATIONS = 3;
     private static final int MEMORY_KB = 65536;

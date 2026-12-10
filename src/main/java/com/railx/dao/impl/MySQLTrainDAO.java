@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.railx.dao.TrainDAO;
+import com.railx.dto.SeatAvailabilityDTO;
 import com.railx.dto.TrainRouteStopDTO;
 import com.railx.dto.TrainSearchRequestDTO;
 import com.railx.dto.TrainSearchResponseDTO;
@@ -28,6 +29,81 @@ public class MySQLTrainDAO implements TrainDAO {
     private static final String GET_TRAIN_RUN_DETAILS_SQL = "select tr.train_run_id, t.train_number, t.train_name, t.train_type, tr.journey_date, s.station_code as source_station_code, s.station_name as source_station_name, s1.station_code as destination_station_code, s1.station_name as destination_station_name, tr.departure_datetime, tr.arrival_datetime, tr.status from train_runs tr join trains t on tr.train_id = t.id join stations s on tr.source_station_id = s.station_id join stations s1 on tr.destination_station_id = s1.station_id where tr.train_run_id = ?";
 
     private static final String GET_AVAILABLE_CLASSES = "select distinct c.class_type from coaches c join train_runs tr on tr.train_id = c.train_id where tr.train_run_id = ? and tr.status = 'SCHEDULED' order by c.class_type";
+
+    private static final String GET_SEAT_AVAILABILITY_SQL = """
+        select
+            a1.total_berths,
+            a1.occupied_confirmed,
+            a1.total_berths - a1.occupied_confirmed as available_confirmed,
+            a1.total_rac_positions,
+            a1.occupied_rac_positions,
+            a1.total_rac_positions - a1.occupied_rac_positions as available_rac_positions
+        from (
+            select
+                (
+                    select count(*)
+                    from coaches c
+                    join berths b on b.coach_id = c.id
+                    where c.train_id = tr.train_id
+                      and c.class_type = ?
+                ) as total_berths,
+
+                (
+                    select count(distinct sa.berth_id)
+                    from seat_allocations sa
+                    join berths b on b.id = sa.berth_id
+                    join coaches c on c.id = b.coach_id
+                    where sa.train_run_id = tr.train_run_id
+                      and c.class_type = ?
+                      and sa.allocation_type = 'CONFIRMED'
+                      and sa.status = 'ACTIVE'
+                      and sa.from_sequence < ?
+                      and sa.to_sequence > ?
+                ) as occupied_confirmed,
+
+                (
+                    select coalesce(sum(b.rac_capacity), 0)
+                    from coaches c
+                    join berths b on b.coach_id = c.id
+                    where c.train_id = tr.train_id
+                      and c.class_type = ?
+                      and b.rac_eligible = true
+                ) as total_rac_positions,
+
+                (
+                    select count(distinct sa.berth_id, sa.rac_position)
+                    from seat_allocations sa
+                    join berths b on b.id = sa.berth_id
+                    join coaches c on c.id = b.coach_id
+                    where sa.train_run_id = tr.train_run_id
+                      and c.class_type = ?
+                      and sa.allocation_type = 'RAC'
+                      and sa.status = 'ACTIVE'
+                      and sa.from_sequence < ?
+                      and sa.to_sequence > ?
+                ) as occupied_rac_positions
+
+            from train_runs tr
+            where tr.train_run_id = ?
+              and tr.status = 'SCHEDULED'
+        ) as a1
+        """;
+
+    private static final String VALIDATE_JOURNEY_STOPS_SQL = """
+        select exists(
+            select 1
+            from train_stops src
+            join train_stops dest
+                on src.train_run_id = dest.train_run_id
+            join train_runs tr
+                on src.train_run_id = tr.train_run_id
+            where src.stop_sequence < dest.stop_sequence
+              and tr.status = 'SCHEDULED'
+              and tr.train_run_id = ?
+              and src.id = ?
+              and dest.id = ?
+        )
+        """;
 
     @Override
     public List<TrainSearchResponseDTO> searchTrains(Connection connection, TrainSearchRequestDTO request) throws SQLException {
@@ -103,5 +179,40 @@ public class MySQLTrainDAO implements TrainDAO {
             }
         }
         return list;
+    }
+
+    @Override
+    public SeatAvailabilityDTO getSeatAvailability(Connection connection, Long trainRunId, TravelClass travelClass, int sourceSequence, int destinationSequence) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(GET_SEAT_AVAILABILITY_SQL)) {
+            ps.setString(1, travelClass.name());
+            ps.setString(2, travelClass.name());
+            ps.setInt(3, destinationSequence);
+            ps.setInt(4, sourceSequence);
+            ps.setString(5, travelClass.name());
+            ps.setString(6, travelClass.name());
+            ps.setInt(7, destinationSequence);
+            ps.setInt(8, sourceSequence);
+            ps.setLong(9, trainRunId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new SeatAvailabilityDTO(rs.getInt("total_berths"), rs.getInt("occupied_confirmed"),rs.getInt("available_confirmed"),rs.getInt("total_rac_positions"),rs.getInt("occupied_rac_positions"),rs.getInt("available_rac_positions"));
+                }
+                return null;
+            }
+        }
+    }
+
+    @Override
+    public boolean validateJourneyStops(Connection connection, Long trainRunId, Long sourceStopId, Long destinationStopId) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(VALIDATE_JOURNEY_STOPS_SQL)) {
+            ps.setLong(1, trainRunId);
+            ps.setLong(2, sourceStopId);
+            ps.setLong(3, destinationStopId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getBoolean(1);
+                return false;
+            }
+        }
     }
 }

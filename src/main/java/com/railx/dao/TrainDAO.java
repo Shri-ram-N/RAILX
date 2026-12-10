@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 
+import com.railx.dto.SeatAvailabilityDTO;
 import com.railx.dto.TrainRouteStopDTO;
 import com.railx.dto.TrainSearchRequestDTO;
 import com.railx.dto.TrainSearchResponseDTO;
@@ -17,4 +18,8 @@ public interface TrainDAO {
     TrainSearchResponseDTO getTrainRunDetails(Connection connection,Long trainRunId) throws SQLException;
 
     List<TravelClass> getAvailableClasses(Connection connection, Long trainRunId) throws SQLException;
+
+    SeatAvailabilityDTO getSeatAvailability(Connection connection, Long trainRunId, TravelClass travelClass, int sourceSequence,int destinationSequence) throws SQLException;
+
+    boolean validateJourneyStops(Connection connection,Long trainRunId,Long sourceStopId,Long destinationStopId) throws SQLException;
 }

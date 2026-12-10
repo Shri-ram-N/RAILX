@@ -13,4 +13,6 @@ public interface PassengerDAO {
     List<PassengerProfile> findByUserId(Connection connection, Long id) throws SQLException;
 
     PassengerProfile updateProfile(Connection connection, PassengerProfile profile) throws SQLException;
+
+    boolean existsByIdAndUserId(Connection connection, Long passengerProfileId, Long userId) throws SQLException;
 }

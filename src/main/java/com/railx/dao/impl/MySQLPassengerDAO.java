@@ -20,6 +20,8 @@ public class MySQLPassengerDAO implements PassengerDAO {
 
     private static final String UPDATE_PROFILE = "update passenger_profiles set full_name = ?, date_of_birth = ?, gender = ?, phone = ? where passenger_profile_id = ?";
 
+    private static final String EXISTS_BY_ID_AND_USER_ID = "select exists(select 1 from passenger_profiles where passenger_profile_id = ? and user_id = ?)";
+
     @Override
     public PassengerProfile saveProfile(Connection connection, PassengerProfile profile) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(INSERT_PROFILE, Statement.RETURN_GENERATED_KEYS)) {
@@ -70,8 +72,19 @@ public class MySQLPassengerDAO implements PassengerDAO {
 
             if (rows != 1) throw new SQLException("Passenger profile update failed.");
         }
-
         return profile;
+    }
+
+    @Override
+    public boolean existsByIdAndUserId(Connection connection, Long passengerProfileId, Long userId) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(EXISTS_BY_ID_AND_USER_ID)) {
+            ps.setLong(1, passengerProfileId);
+            ps.setLong(2, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getBoolean(1);
+                return false;
+            }
+        }
     }
 
     private PassengerProfile mapProfile(ResultSet rs) throws SQLException {

@@ -4,7 +4,6 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 public class JdbcTransactionManager implements TransactionManager{
-
     private final DatabaseConnectionManager connection;
     
     public JdbcTransactionManager(DatabaseConnectionManager connection) {
