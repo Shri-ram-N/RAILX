@@ -10,12 +10,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.railx.dao.TrainDAO;
+import com.railx.database.DatabaseConnectionManager;
 import com.railx.dto.SeatAvailabilityDTO;
 import com.railx.dto.TrainRouteStopDTO;
 import com.railx.dto.TrainSearchRequestDTO;
 import com.railx.dto.TrainSearchResponseDTO;
 import com.railx.model.enums.TravelClass;
-import com.railx.util.DatabaseConnectionManager;
 
 public class TrainService {
     private final DatabaseConnectionManager databaseConnectionManager;
@@ -52,7 +52,6 @@ public class TrainService {
 
         try (Connection con = databaseConnectionManager.getConnection()) {
             List<TrainRouteStopDTO> route = trainDAO.getTrainRoute(con,trainRunId);
-            logger.info("Retrieved route for train run ID: {} with {} stops",trainRunId, route.size());
             return route;
         } 
         catch (SQLException e) {
@@ -70,7 +69,6 @@ public class TrainService {
                 logger.warn("No train found for train run ID: {}", trainRunId);
                 throw new IllegalArgumentException("Train run not found");
             }
-            logger.info("Retrieved train details for train run ID: {}", trainRunId);
             return response;
 
         } 

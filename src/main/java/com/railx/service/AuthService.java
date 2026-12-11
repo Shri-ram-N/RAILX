@@ -10,12 +10,12 @@ import org.slf4j.LoggerFactory;
 
 import com.railx.dao.PassengerDAO;
 import com.railx.dao.UserDAO;
+import com.railx.database.TransactionManager;
 import com.railx.dto.RegisterRequestDTO;
 import com.railx.model.PassengerProfile;
 import com.railx.model.User;
 import com.railx.model.enums.UserRole;
 import com.railx.model.enums.UserStatus;
-import com.railx.util.TransactionManager;
 
 public class AuthService {
     private final UserDAO userDao;

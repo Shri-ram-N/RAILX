@@ -8,10 +8,10 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 
 import com.railx.dao.UserDAO;
+import com.railx.database.DatabaseConnectionManager;
 import com.railx.model.User;
 import com.railx.model.enums.UserRole;
 import com.railx.model.enums.UserStatus;
-import com.railx.util.DatabaseConnectionManager;
 
 public class MySQLUserDAO implements UserDAO {
 

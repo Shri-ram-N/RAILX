@@ -8,28 +8,38 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.railx.dao.BookingDAO;
+import com.railx.dao.BookingPassengerDAO;
 import com.railx.dao.PassengerDAO;
 import com.railx.dao.TrainDAO;
+import com.railx.database.TransactionManager;
 import com.railx.dto.BookingRequestDTO;
 import com.railx.dto.BookingResponseDTO;
 import com.railx.dto.PassengerDTO;
 import com.railx.dto.SeatAvailabilityDTO;
 import com.railx.dto.TrainRouteStopDTO;
+import com.railx.model.Booking;
 import com.railx.model.BookingPassenger;
 import com.railx.model.enums.BookingPassengerStatus;
+import com.railx.model.enums.BookingStatus;
+import com.railx.model.enums.PaymentStatus;
 import com.railx.model.enums.TravelClass;
-import com.railx.util.TransactionManager;
+import com.railx.util.PnrGenerator;
 
 public class BookingService {
     private static final Logger logger = LoggerFactory.getLogger(BookingService.class);
     private final TrainDAO trainDAO;
     private final TransactionManager transactionManager;
     private final PassengerDAO passengerDAO;
+    private final BookingPassengerDAO bookingPassengerDAO;
+    private final BookingDAO bookingDAO;
 
-    public BookingService(TrainDAO trainDAO,PassengerDAO passengerDAO, TransactionManager transactionManager) {
+    public BookingService(TrainDAO trainDAO,PassengerDAO passengerDAO, TransactionManager transactionManager, BookingPassengerDAO bookingPassengerDAO, BookingDAO bookingDAO) {
         this.trainDAO = trainDAO;
         this.transactionManager = transactionManager;
         this.passengerDAO = passengerDAO;
+        this.bookingPassengerDAO = bookingPassengerDAO;
+        this.bookingDAO = bookingDAO;
     }
 
     private void validateBookingRequest(Long userId, BookingRequestDTO request) {
@@ -49,8 +59,6 @@ public class BookingService {
             if (passenger.getPassengerAge() == null || passenger.getPassengerAge() < 0) throw new IllegalArgumentException("Invalid passenger age");
             if (passenger.getPassengerGender() == null) throw new IllegalArgumentException("Passenger gender cannot be null");
         }
-
-        logger.debug("Booking request validation successful for user ID: {}", userId);
     }
 
     public BookingResponseDTO bookTicket(Long userId, BookingRequestDTO request) {
@@ -60,7 +68,8 @@ public class BookingService {
                 validateJourney(connection, request);
                 validateTravelClass(connection, request);
                 validatePassengerProfiles(connection, userId, request);
-                SeatAvailabilityDTO availability = validateSeatAvailability(connection, request);
+                int sequences[] = getJourneySequences(connection, request);
+                SeatAvailabilityDTO availability = validateSeatAvailability(connection, request, sequences);
                 int totalPassengers = request.getPassengers().size();
                 int confirmedPassengers = Math.min(totalPassengers, availability.getAvailableConfirmed());
                 int remainingPassengers = totalPassengers - confirmedPassengers;
@@ -70,15 +79,9 @@ public class BookingService {
                 List<BookingPassengerStatus> passengerStatuses = new ArrayList<>();
                 BookingPassengerStatus status;
                 for (int i=0;i<totalPassengers;i++) {
-                    if (i < confirmedPassengers) {
-                        status = BookingPassengerStatus.CONFIRMED;
-                    } 
-                    else if (i < confirmedPassengers + racPassengers) {
-                        status = BookingPassengerStatus.RAC;
-                    } 
-                    else {
-                        status = BookingPassengerStatus.WAITLISTED;
-                    }
+                    if (i<confirmedPassengers) status = BookingPassengerStatus.CONFIRMED;
+                    else if (i<confirmedPassengers+racPassengers) status = BookingPassengerStatus.RAC;
+                    else status = BookingPassengerStatus.WAITLISTED;
                     passengerStatuses.add(status);
                 }
 
@@ -96,17 +99,31 @@ public class BookingService {
                     passengers.add(temp);
                 }
 
-                transactionManager.commit(connection);
+                int maxQueuePosition = bookingPassengerDAO.getMaxQueuePosition(connection,request.getTrainRunId(),request.getTravelClass(),sequences[0],sequences[1]);
+                int nextQueuePosition = maxQueuePosition + 1;
+                assignQueuePositions(passengers,nextQueuePosition);
 
+                Booking booking = new Booking();
+                booking.setPnr(PnrGenerator.generate());
+                booking.setUserId(userId);
+                booking.setTrainRunId(request.getTrainRunId());
+                booking.setSourceStopId(request.getSourceStopId());
+                booking.setDestinationStopId(request.getDestinationStopId());
+                booking.setBookingStatus(BookingStatus.CONFIRMED);
+                booking.setPaymentStatus(PaymentStatus.PENDING);
+                booking.setTravelClass(request.getTravelClass());
+
+                Long bookingId = bookingDAO.createBooking(connection, booking);
+                // transactionManager.commit(connection);
                 return null;
             } 
             catch (SQLException | RuntimeException e) {
                 try {
                     transactionManager.rollback(connection);
                 } 
-                catch (SQLException rollbackException) {
-                    e.addSuppressed(rollbackException);
-                    logger.error("Rollback failed for user ID: {}", userId,rollbackException);
+                catch (SQLException a) {
+                    e.addSuppressed(a);
+                    logger.error("Rollback failed for user ID: {}", userId,a);
                 }
 
                 logger.error("Booking transaction failed for user ID: {}", userId, e);
@@ -129,7 +146,6 @@ public class BookingService {
             logger.warn("Invalid journey requested for train run ID: {}", request.getTrainRunId());
             throw new IllegalArgumentException("Invalid journey or train run is not scheduled");
         }
-        logger.debug("Journey validation successful for train run ID: {}", request.getTrainRunId());
     }
 
     private void validatePassengerProfiles(Connection connection,Long userId, BookingRequestDTO request) throws SQLException {
@@ -142,14 +158,17 @@ public class BookingService {
         }
     }
 
-    private SeatAvailabilityDTO validateSeatAvailability(Connection connection, BookingRequestDTO request) throws SQLException {
-        int[] sequences = getJourneySequences(connection, request);
+    private SeatAvailabilityDTO validateSeatAvailability(Connection connection, BookingRequestDTO request, int sequences[]) throws SQLException {
         SeatAvailabilityDTO availability = trainDAO.getSeatAvailability(connection,request.getTrainRunId(),request.getTravelClass(),sequences[0],sequences[1]);
 
         if (availability == null) throw new IllegalArgumentException("Train run not found or not scheduled");
-
-        logger.debug("Retrieved seat availability for train run ID: {}, class: {}",request.getTrainRunId(),request.getTravelClass());
         return availability;
+    }
+
+    private void assignQueuePositions(List<BookingPassenger> passengers, int nextQueuePosition) {
+        for (BookingPassenger passenger : passengers){
+            if (passenger.getReservationStatus() == BookingPassengerStatus.WAITLISTED) passenger.setQueuePosition(nextQueuePosition++);
+        }
     }
 
     private int[] getJourneySequences(Connection connection, BookingRequestDTO request) throws SQLException {
