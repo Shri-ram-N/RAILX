@@ -1,7 +1,9 @@
 package com.railx.service;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +20,7 @@ import com.railx.dto.BookingResponseDTO;
 import com.railx.dto.PassengerDTO;
 import com.railx.dto.SeatAvailabilityDTO;
 import com.railx.dto.TrainRouteStopDTO;
+import com.railx.dto.TrainSearchResponseDTO;
 import com.railx.model.Booking;
 import com.railx.model.BookingPassenger;
 import com.railx.model.enums.BookingPassengerStatus;
@@ -33,13 +36,15 @@ public class BookingService {
     private final PassengerDAO passengerDAO;
     private final BookingPassengerDAO bookingPassengerDAO;
     private final BookingDAO bookingDAO;
+    private final FareService fareService;
 
-    public BookingService(TrainDAO trainDAO,PassengerDAO passengerDAO, TransactionManager transactionManager, BookingPassengerDAO bookingPassengerDAO, BookingDAO bookingDAO) {
+    public BookingService(TrainDAO trainDAO,PassengerDAO passengerDAO, TransactionManager transactionManager, BookingPassengerDAO bookingPassengerDAO, BookingDAO bookingDAO, FareService fareService) {
         this.trainDAO = trainDAO;
         this.transactionManager = transactionManager;
         this.passengerDAO = passengerDAO;
         this.bookingPassengerDAO = bookingPassengerDAO;
         this.bookingDAO = bookingDAO;
+        this.fareService = fareService;
     }
 
     private void validateBookingRequest(Long userId, BookingRequestDTO request) {
@@ -113,7 +118,16 @@ public class BookingService {
                 booking.setPaymentStatus(PaymentStatus.PENDING);
                 booking.setTravelClass(request.getTravelClass());
 
+                TrainSearchResponseDTO res =  trainDAO.getTrainRunDetails(connection, request.getTrainRunId());
+                if (res == null) throw new IllegalArgumentException("Train run not found");
+                LocalDate journeyDate = res.getJourneyDate();
+                int segments = sequences[1] - sequences[0];
+                BigDecimal passengerFare = fareService.calculateFare(journeyDate, segments, request.getTravelClass());
+                BigDecimal totalFare = passengerFare.multiply(BigDecimal.valueOf(totalPassengers));
+                booking.setTotalFare(totalFare);
                 Long bookingId = bookingDAO.createBooking(connection, booking);
+                int insertedCount = bookingPassengerDAO.insertBookingPassengers(connection, bookingId, passengers, passengerFare);
+                if (insertedCount != totalPassengers) throw new SQLException("Not all booking passengers were inserted");
                 // transactionManager.commit(connection);
                 return null;
             } 
