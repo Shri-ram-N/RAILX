@@ -4,7 +4,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Time;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -16,7 +18,9 @@ import com.railx.dto.SeatAvailabilityDTO;
 import com.railx.dto.TrainRouteStopDTO;
 import com.railx.dto.TrainSearchRequestDTO;
 import com.railx.dto.TrainSearchResponseDTO;
+import com.railx.model.Train;
 import com.railx.model.enums.TrainRunStatus;
+import com.railx.model.enums.TrainStatus;
 import com.railx.model.enums.TrainType;
 import com.railx.model.enums.TravelClass;
 
@@ -104,6 +108,16 @@ public class MySQLTrainDAO implements TrainDAO {
               and dest.id = ?
         )
         """;
+
+    private static final String CREATE_TRAIN_SQL = "insert into trains (train_number, train_name, train_type, status) values (?, ?, ?, ?)";
+
+    private static final String UPDATE_TRAIN_SQL = "update trains set train_number = ?, train_name = ?, train_type = ? where id = ?";
+
+    private static final String FIND_TRAIN_BY_ID_SQL = "select id, train_number, train_name, train_type, status from trains where id = ?";
+
+    private static final String FIND_ALL_TRAINS_SQL = "select id, train_number, train_name, train_type, status from trains order by id";
+
+    private static final String UPDATE_TRAIN_STATUS_SQL = "update trains set status = ? where id = ?";
 
     @Override
     public List<TrainSearchResponseDTO> searchTrains(Connection connection, TrainSearchRequestDTO request) throws SQLException {
@@ -214,5 +228,88 @@ public class MySQLTrainDAO implements TrainDAO {
                 return false;
             }
         }
+    }
+
+    @Override
+    public Long createTrain(Connection connection, Train train) throws SQLException {
+        if (train == null) throw new IllegalArgumentException("Train cannot be null");
+        if (train.getTrainNumber() == null || train.getTrainNumber().isBlank()) throw new IllegalArgumentException("Train number is required");
+        if (train.getTrainName() == null || train.getTrainName().isBlank()) throw new IllegalArgumentException("Train name is required");
+        if (train.getStatus() == null) throw new IllegalArgumentException("Train status is required");
+
+        try (PreparedStatement ps = connection.prepareStatement(CREATE_TRAIN_SQL, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, train.getTrainNumber());
+            ps.setString(2, train.getTrainName());
+
+            if (train.getTrainType() != null) ps.setString(3, train.getTrainType().name());
+            else ps.setNull(3, Types.VARCHAR);
+            ps.setString(4, train.getStatus().name());
+
+            int affectedRows = ps.executeUpdate();
+            if (affectedRows == 0) throw new SQLException("Creating train failed");
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) return rs.getLong(1);
+            }
+        }
+        throw new SQLException("Creating train failed, no ID returned");
+    }
+
+    @Override
+    public int updateTrain(Connection connection, Train train) throws SQLException {
+        if (train == null || train.getId() == null || train.getId() <= 0) throw new IllegalArgumentException("Invalid train");
+        if (train.getTrainNumber() == null || train.getTrainNumber().isBlank()) throw new IllegalArgumentException("Train number is required");
+        if (train.getTrainName() == null || train.getTrainName().isBlank()) throw new IllegalArgumentException("Train name is required");
+
+        try (PreparedStatement ps = connection.prepareStatement(UPDATE_TRAIN_SQL)) {
+            ps.setString(1, train.getTrainNumber());
+            ps.setString(2, train.getTrainName());
+
+            if (train.getTrainType() != null) ps.setString(3, train.getTrainType().name());
+            else ps.setNull(3, Types.VARCHAR);
+            ps.setLong(4, train.getId());
+            return ps.executeUpdate();
+        }
+    }
+
+    @Override
+    public Train findTrainById(Connection connection, Long trainId) throws SQLException {
+        if (trainId == null || trainId <= 0) throw new IllegalArgumentException("Invalid train ID");
+
+        try (PreparedStatement ps = connection.prepareStatement(FIND_TRAIN_BY_ID_SQL)) {
+            ps.setLong(1, trainId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return mapTrain(rs);
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public List<Train> findAllTrains(Connection connection) throws SQLException {
+        List<Train> trains = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(FIND_ALL_TRAINS_SQL);
+            ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                trains.add(mapTrain(rs));
+            }
+        }
+        return trains;
+    }
+
+    @Override
+    public int updateTrainStatus(Connection connection, Long trainId, TrainStatus status) throws SQLException {
+        if (trainId == null || trainId <= 0) throw new IllegalArgumentException("Invalid train ID");
+        if (status == null) throw new IllegalArgumentException("Train status cannot be null");
+
+        try (PreparedStatement ps = connection.prepareStatement(UPDATE_TRAIN_STATUS_SQL)) {
+            ps.setString(1, status.name());
+            ps.setLong(2, trainId);
+            return ps.executeUpdate();
+        }
+    }
+
+    private Train mapTrain(ResultSet rs) throws SQLException {
+        String trainType = rs.getString("train_type");
+        return new Train(rs.getLong("id"),rs.getString("train_number"),rs.getString("train_name"), trainType != null ? TrainType.valueOf(trainType) : null,TrainStatus.valueOf(rs.getString("status")));
     }
 }

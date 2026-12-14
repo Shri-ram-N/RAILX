@@ -8,7 +8,6 @@ import com.railx.model.enums.PaymentStatus;
 import com.railx.model.enums.TravelClass;
 
 public class Booking {
-
     private Long id;
     private String pnr;
     private Long userId;
@@ -20,11 +19,12 @@ public class Booking {
     private PaymentStatus paymentStatus;
     private BigDecimal totalFare;
     private LocalDateTime createdAt;
+    private LocalDateTime paymentDeadline;
 
     public Booking() {
     }
 
-    public Booking(Long id, String pnr, Long userId, Long trainRunId, Long sourceStopId,Long destinationStopId, TravelClass travelClass, BookingStatus bookingStatus,PaymentStatus paymentStatus, BigDecimal totalFare, LocalDateTime createdAt) {
+    public Booking(Long id, String pnr, Long userId, Long trainRunId, Long sourceStopId,Long destinationStopId, TravelClass travelClass, BookingStatus bookingStatus,PaymentStatus paymentStatus, BigDecimal totalFare, LocalDateTime createdAt, LocalDateTime paymentDeadline) {
         this.id = id;
         this.pnr = pnr;
         this.userId = userId;
@@ -36,6 +36,7 @@ public class Booking {
         this.paymentStatus = paymentStatus;
         this.totalFare = totalFare;
         this.createdAt = createdAt;
+        this.paymentDeadline = paymentDeadline;
     }
 
     public Long getId() {
@@ -124,5 +125,13 @@ public class Booking {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getPaymentDeadline() {
+        return paymentDeadline;
+    }
+
+    public void setPaymentDeadline(LocalDateTime paymentDeadline) {
+        this.paymentDeadline = paymentDeadline;
     }
 }

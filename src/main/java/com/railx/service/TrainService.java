@@ -15,6 +15,8 @@ import com.railx.dto.SeatAvailabilityDTO;
 import com.railx.dto.TrainRouteStopDTO;
 import com.railx.dto.TrainSearchRequestDTO;
 import com.railx.dto.TrainSearchResponseDTO;
+import com.railx.model.Train;
+import com.railx.model.enums.TrainStatus;
 import com.railx.model.enums.TravelClass;
 
 public class TrainService {
@@ -120,6 +122,85 @@ public class TrainService {
         catch (SQLException e) {
             logger.error("Failed to retrieve seat availability for train run ID: {}", trainRunId, e);
             throw new RuntimeException("Unable to retrieve seat availability", e);
+        }
+    }
+
+    public Long createTrain(Train train) {
+        if (train == null) throw new IllegalArgumentException("Train cannot be null");
+        if (train.getTrainNumber() == null || train.getTrainNumber().isBlank()) throw new IllegalArgumentException("Train number is required");
+        if (train.getTrainName() == null || train.getTrainName().isBlank()) throw new IllegalArgumentException("Train name is required");
+
+        train.setTrainNumber(train.getTrainNumber().trim());
+        train.setTrainName(train.getTrainName().trim());
+
+        if (train.getStatus() == null) train.setStatus(TrainStatus.ACTIVE);
+
+        try (Connection connection = databaseConnectionManager.getConnection()) {
+            Long trainId = trainDAO.createTrain(connection, train);
+            logger.info("Train created successfully with ID: {}", trainId);
+            return trainId;
+        } 
+        catch (SQLException e) {
+            logger.error("Failed to create train", e);
+            throw new RuntimeException("Unable to create train", e);
+        }
+    }
+
+    public boolean updateTrain(Train train) {
+        if (train == null || train.getId() == null || train.getId() <= 0) throw new IllegalArgumentException("Invalid train");
+        if (train.getTrainNumber() == null || train.getTrainNumber().isBlank()) throw new IllegalArgumentException("Train number is required");
+        if (train.getTrainName() == null || train.getTrainName().isBlank()) throw new IllegalArgumentException("Train name is required");
+
+        train.setTrainNumber(train.getTrainNumber().trim());
+        train.setTrainName(train.getTrainName().trim());
+
+        try (Connection connection = databaseConnectionManager.getConnection()) {
+            int rows = trainDAO.updateTrain(connection, train);
+            if (rows > 0) logger.info("Train updated: {}", train.getId());
+            return rows > 0;
+        } 
+        catch (SQLException e) {
+            logger.error("Failed to update train {}", train.getId(), e);
+            throw new RuntimeException("Unable to update train", e);
+        }
+    }
+
+    public Train getTrainById(Long trainId) {
+        if (trainId == null || trainId <= 0) throw new IllegalArgumentException("Invalid train ID");
+
+        try (Connection connection = databaseConnectionManager.getConnection()) {
+            Train train = trainDAO.findTrainById(connection, trainId);
+            if (train == null) throw new IllegalArgumentException("Train not found");
+            return train;
+        } 
+        catch (SQLException e) {
+            logger.error("Failed to retrieve train {}", trainId, e);
+            throw new RuntimeException("Unable to retrieve train", e);
+        }
+    }
+
+    public List<Train> getAllTrains() {
+        try (Connection connection = databaseConnectionManager.getConnection()) {
+            return trainDAO.findAllTrains(connection);
+        } 
+        catch (SQLException e) {
+            logger.error("Failed to retrieve trains", e);
+            throw new RuntimeException("Unable to retrieve trains", e);
+        }
+    }
+
+    public boolean updateTrainStatus(Long trainId, TrainStatus status) {
+        if (trainId == null || trainId <= 0) throw new IllegalArgumentException("Invalid train ID");
+        if (status == null) throw new IllegalArgumentException("Train status cannot be null");
+
+        try (Connection connection = databaseConnectionManager.getConnection()) {
+            int rows = trainDAO.updateTrainStatus(connection, trainId, status);
+            if (rows > 0) logger.info("Train {} status changed to {}", trainId, status);
+            return rows > 0;
+        } 
+        catch (SQLException e) {
+            logger.error("Failed to update train status for {}", trainId, e);
+            throw new RuntimeException("Unable to update train status", e);
         }
     }
 }

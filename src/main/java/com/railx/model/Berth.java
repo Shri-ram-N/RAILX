@@ -14,8 +14,7 @@ public class Berth {
     public Berth() {
     }
 
-    public Berth(Long id, Long coachId, Integer berthNumber, BerthType berthType,
-                 boolean racEligible, Integer racCapacity) {
+    public Berth(Long id, Long coachId, Integer berthNumber, BerthType berthType, boolean racEligible, Integer racCapacity) {
         this.id = id;
         this.coachId = coachId;
         this.berthNumber = berthNumber;
