@@ -1,5 +1,5 @@
 
-package com.railx.service;
+package com.railx.service.train;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -17,22 +17,27 @@ import com.railx.database.JdbcTransactionManager;
 import com.railx.model.TrainRun;
 import com.railx.model.TrainStop;
 import com.railx.model.enums.TrainRunStatus;
+import com.railx.service.auth.SessionManager;
 
 public class TrainRunService {
     private static final Logger logger = LoggerFactory.getLogger(TrainRunService.class);
     private final DatabaseConnectionManager databaseConnectionManager;
     private final JdbcTransactionManager transactionManager;
     private final TrainRunDAO trainRunDAO;
+    private final SessionManager sessionManager;
 
-    public TrainRunService(DatabaseConnectionManager databaseConnectionManager, JdbcTransactionManager transactionManager, TrainRunDAO trainRunDAO) {
+    public TrainRunService(DatabaseConnectionManager databaseConnectionManager, JdbcTransactionManager transactionManager, TrainRunDAO trainRunDAO, SessionManager sessionManager) {
         this.databaseConnectionManager = databaseConnectionManager;
         this.transactionManager = transactionManager;
         this.trainRunDAO = trainRunDAO;
+        this.sessionManager = sessionManager;
     }
 
     public Long createTrainRun(TrainRun trainRun) {
+        sessionManager.requireAdmin();
         validateTrainRun(trainRun, false);
         if (trainRun.getStatus() == null) trainRun.setStatus(TrainRunStatus.SCHEDULED);
+
         try (Connection connection = databaseConnectionManager.getConnection()) {
             Long trainRunId = trainRunDAO.createTrainRun(connection, trainRun);
             logger.info("Train run created successfully with ID: {}", trainRunId);
@@ -45,6 +50,7 @@ public class TrainRunService {
     }
 
     public boolean updateTrainRun(TrainRun trainRun) {
+        sessionManager.requireAdmin();
         validateTrainRun(trainRun, true);
         try (Connection connection = databaseConnectionManager.getConnection()) {
             int rows = trainRunDAO.updateTrainRun(connection, trainRun);
@@ -58,6 +64,7 @@ public class TrainRunService {
     }
 
     public int addRouteStops(Long trainRunId, List<TrainStop> stops) {
+        sessionManager.requireAdmin();
         if (trainRunId == null || trainRunId <= 0 || stops == null || stops.isEmpty()) throw new IllegalArgumentException("Valid train run ID and route stops are required.");
         Connection connection = null;
         try {
@@ -87,7 +94,6 @@ public class TrainRunService {
 
         } 
         finally {
-
             if (connection != null) {
                 try {
                     connection.close();
@@ -100,6 +106,7 @@ public class TrainRunService {
     }
 
     public boolean cancelTrainRun(Long trainRunId) {
+        sessionManager.requireAdmin();
         if (trainRunId == null || trainRunId <= 0) throw new IllegalArgumentException("Invalid train run ID.");
 
         try (Connection connection = databaseConnectionManager.getConnection()) {

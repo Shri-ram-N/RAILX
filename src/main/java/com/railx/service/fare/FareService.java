@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.service.fare;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 import com.railx.model.enums.TravelClass;
-import com.railx.service.strategy.FareStrategy;
+import com.railx.service.fare.strategy.FareStrategy;
 
 public class FareService {
     private final FareStrategy standardFareStrategy;

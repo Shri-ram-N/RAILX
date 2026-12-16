@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.service.booking;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -36,6 +36,8 @@ import com.railx.model.enums.BookingPassengerStatus;
 import com.railx.model.enums.BookingStatus;
 import com.railx.model.enums.PaymentStatus;
 import com.railx.model.enums.TravelClass;
+import com.railx.service.auth.SessionManager;
+import com.railx.service.fare.FareService;
 import com.railx.util.PnrGenerator;
 
 public class BookingService {
@@ -47,8 +49,9 @@ public class BookingService {
     private final BookingDAO bookingDAO;
     private final FareService fareService;
     private final SeatAllocationDAO seatAllocationDAO;
+    private final SessionManager sessionManager;
 
-    public BookingService(TrainDAO trainDAO,PassengerDAO passengerDAO, TransactionManager transactionManager, BookingPassengerDAO bookingPassengerDAO, BookingDAO bookingDAO, FareService fareService, SeatAllocationDAO seatAllocationDAO) {
+    public BookingService(TrainDAO trainDAO, TransactionManager transactionManager, PassengerDAO passengerDAO, BookingPassengerDAO bookingPassengerDAO, BookingDAO bookingDAO, FareService fareService, SeatAllocationDAO seatAllocationDAO, SessionManager sessionManager) {
         this.trainDAO = trainDAO;
         this.transactionManager = transactionManager;
         this.passengerDAO = passengerDAO;
@@ -56,10 +59,10 @@ public class BookingService {
         this.bookingDAO = bookingDAO;
         this.fareService = fareService;
         this.seatAllocationDAO = seatAllocationDAO;
+        this.sessionManager = sessionManager;
     }
 
-    private void validateBookingRequest(Long userId, BookingRequestDTO request) {
-        if (userId == null || userId <= 0) throw new IllegalArgumentException("Invalid user ID");
+    private void validateBookingRequest(BookingRequestDTO request) {
         if (request == null) throw new IllegalArgumentException("Booking request cannot be null");
         if (request.getTrainRunId() == null || request.getTrainRunId() <= 0) throw new IllegalArgumentException("Invalid train run ID");
         if (request.getSourceStopId() == null || request.getSourceStopId() <= 0)  throw new IllegalArgumentException("Invalid source stop ID");
@@ -77,8 +80,10 @@ public class BookingService {
         }
     }
 
-    public BookingResponseDTO bookTicket(Long userId, BookingRequestDTO request) {
-    validateBookingRequest(userId, request);
+    public BookingResponseDTO bookTicket(BookingRequestDTO request) {
+    Long userId = sessionManager.getCurrentUserId();
+    if (userId == null) throw new SecurityException("Login required.");
+    validateBookingRequest(request);
 
     try (Connection connection = transactionManager.begin()) {
         try {

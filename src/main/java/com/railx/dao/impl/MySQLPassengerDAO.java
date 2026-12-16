@@ -18,7 +18,7 @@ public class MySQLPassengerDAO implements PassengerDAO {
 
     private static final String FIND_PROFILES_BY_USER_ID = "select passenger_profile_id, user_id, full_name, date_of_birth, gender, phone from passenger_profiles where user_id = ?";
 
-    private static final String UPDATE_PROFILE = "update passenger_profiles set full_name = ?, date_of_birth = ?, gender = ?, phone = ? where passenger_profile_id = ?";
+    private static final String UPDATE_PROFILE = "update passenger_profiles set full_name = ?, date_of_birth = ?, gender = ?, phone = ? where passenger_profile_id = ? and user_id = ?";
 
     private static final String EXISTS_BY_ID_AND_USER_ID = "select exists(select 1 from passenger_profiles where passenger_profile_id = ? and user_id = ?)";
 
@@ -67,7 +67,7 @@ public class MySQLPassengerDAO implements PassengerDAO {
             ps.setString(3, profile.getGender().name());
             ps.setString(4, profile.getPhone());
             ps.setLong(5, profile.getPassengerProfileId());
-
+            ps.setLong(6, profile.getUserId());
             int rows = ps.executeUpdate();
 
             if (rows != 1) throw new SQLException("Passenger profile update failed.");

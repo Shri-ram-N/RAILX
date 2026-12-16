@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.service.cancellation;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -16,6 +16,8 @@ import com.railx.model.BookingPassenger;
 import com.railx.model.SeatAllocation;
 import com.railx.model.enums.BookingPassengerStatus;
 import com.railx.model.enums.BookingStatus;
+import com.railx.service.auth.SessionManager;
+import com.railx.service.reservation.ReservationPromotionService;
 
 public class CancellationService {
     private static final Logger logger = LoggerFactory.getLogger(CancellationService.class);
@@ -24,17 +26,20 @@ public class CancellationService {
     private final BookingPassengerDAO bookingPassengerDAO;
     private final SeatAllocationDAO seatAllocationDAO;
     private final ReservationPromotionService promotionService;
+    private final SessionManager sessionManager;
 
-    public CancellationService(JdbcTransactionManager transactionManager,BookingDAO bookingDAO,BookingPassengerDAO bookingPassengerDAO,SeatAllocationDAO seatAllocationDAO, ReservationPromotionService promotionService) {
+    public CancellationService(JdbcTransactionManager transactionManager, BookingDAO bookingDAO, BookingPassengerDAO bookingPassengerDAO, SeatAllocationDAO seatAllocationDAO, ReservationPromotionService promotionService, SessionManager sessionManager) {
         this.transactionManager = transactionManager;
         this.bookingDAO = bookingDAO;
         this.bookingPassengerDAO = bookingPassengerDAO;
         this.seatAllocationDAO = seatAllocationDAO;
         this.promotionService = promotionService;
+        this.sessionManager = sessionManager;
     }
 
-    public void cancelPassenger(Long userId, Long bookingPassengerId) {
-        if (userId == null || userId <= 0) throw new IllegalArgumentException("Invalid user ID");
+    public void cancelPassenger(Long bookingPassengerId) {
+        Long userId = sessionManager.getCurrentUserId();
+        if (userId == null) throw new SecurityException("Login required.");
         if (bookingPassengerId == null || bookingPassengerId <= 0) throw new IllegalArgumentException("Invalid booking passenger ID");
 
         try (Connection connection = transactionManager.begin()) {

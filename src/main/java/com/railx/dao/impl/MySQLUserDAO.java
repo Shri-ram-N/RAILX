@@ -14,7 +14,6 @@ import com.railx.model.enums.UserRole;
 import com.railx.model.enums.UserStatus;
 
 public class MySQLUserDAO implements UserDAO {
-
     private final DatabaseConnectionManager connectionManager;
 
     public MySQLUserDAO(DatabaseConnectionManager connectionManager) {

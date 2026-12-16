@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.service.train;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -18,15 +18,18 @@ import com.railx.dto.TrainSearchResponseDTO;
 import com.railx.model.Train;
 import com.railx.model.enums.TrainStatus;
 import com.railx.model.enums.TravelClass;
+import com.railx.service.auth.SessionManager;
 
 public class TrainService {
+    private static final Logger logger = LoggerFactory.getLogger(TrainService.class);
     private final DatabaseConnectionManager databaseConnectionManager;
     private final TrainDAO trainDAO;
-    private static final Logger logger = LoggerFactory.getLogger(TrainService.class);
+    private final SessionManager sessionManager;
 
-    public TrainService(DatabaseConnectionManager databaseConnectionManager, TrainDAO trainDAO) {
+    public TrainService(DatabaseConnectionManager databaseConnectionManager, TrainDAO trainDAO, SessionManager sessionManager) {
         this.databaseConnectionManager = databaseConnectionManager;
         this.trainDAO = trainDAO;
+        this.sessionManager = sessionManager;
     }
 
     public List<TrainSearchResponseDTO> searchTrains(TrainSearchRequestDTO request){
@@ -126,6 +129,7 @@ public class TrainService {
     }
 
     public Long createTrain(Train train) {
+        sessionManager.requireAdmin();
         if (train == null) throw new IllegalArgumentException("Train cannot be null");
         if (train.getTrainNumber() == null || train.getTrainNumber().isBlank()) throw new IllegalArgumentException("Train number is required");
         if (train.getTrainName() == null || train.getTrainName().isBlank()) throw new IllegalArgumentException("Train name is required");
@@ -147,6 +151,7 @@ public class TrainService {
     }
 
     public boolean updateTrain(Train train) {
+        sessionManager.requireAdmin();
         if (train == null || train.getId() == null || train.getId() <= 0) throw new IllegalArgumentException("Invalid train");
         if (train.getTrainNumber() == null || train.getTrainNumber().isBlank()) throw new IllegalArgumentException("Train number is required");
         if (train.getTrainName() == null || train.getTrainName().isBlank()) throw new IllegalArgumentException("Train name is required");
@@ -166,6 +171,7 @@ public class TrainService {
     }
 
     public Train getTrainById(Long trainId) {
+        sessionManager.requireAdmin();
         if (trainId == null || trainId <= 0) throw new IllegalArgumentException("Invalid train ID");
 
         try (Connection connection = databaseConnectionManager.getConnection()) {
@@ -180,6 +186,7 @@ public class TrainService {
     }
 
     public List<Train> getAllTrains() {
+        sessionManager.requireAdmin();
         try (Connection connection = databaseConnectionManager.getConnection()) {
             return trainDAO.findAllTrains(connection);
         } 
@@ -190,6 +197,7 @@ public class TrainService {
     }
 
     public boolean updateTrainStatus(Long trainId, TrainStatus status) {
+        sessionManager.requireAdmin();
         if (trainId == null || trainId <= 0) throw new IllegalArgumentException("Invalid train ID");
         if (status == null) throw new IllegalArgumentException("Train status cannot be null");
 

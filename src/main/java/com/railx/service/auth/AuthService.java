@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.service.auth;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -16,6 +16,7 @@ import com.railx.model.PassengerProfile;
 import com.railx.model.User;
 import com.railx.model.enums.UserRole;
 import com.railx.model.enums.UserStatus;
+import com.railx.security.PasswordHasher;
 
 public class AuthService {
     private final UserDAO userDao;
@@ -38,7 +39,6 @@ public class AuthService {
 
         String email = registerRequestDTO.getEmail().trim().toLowerCase(Locale.ROOT);
         if (userDao.findUserByEmail(email) != null) throw new IllegalArgumentException("Email is already registered.");
-        logger.info("Passenger registration started for email: {}", email);
         String hashedPassword = passwordHasher.hash(registerRequestDTO.getPassword());
 
         User user = new User();
@@ -60,7 +60,7 @@ public class AuthService {
 
                 passengerDao.saveProfile(con, passengerProfile);
                 transactionManager.commit(con);
-                logger.info("Passenger registered successfully. User ID: {}", user.getId());
+                logger.info("Passenger registered successfully. User ID: {}", correctUser.getId());
             } 
             catch (SQLException | RuntimeException e) {
                 logger.error("Passenger registration failed for email: {}", email, e);
@@ -76,7 +76,7 @@ public class AuthService {
     }
 
     public void login(String email, String password) throws SQLException {
-        if (email == null || email.isBlank()) throw new IllegalArgumentException("Email cannot be empty.");
+        validateEmail(email);
         if (password == null || password.isBlank()) throw new IllegalArgumentException("Password cannot be empty.");
         email = email.trim().toLowerCase(Locale.ROOT);
 
@@ -102,10 +102,8 @@ public class AuthService {
     }
 
     public void bootstrapAdmin(String email, String password) throws SQLException {
-        if (email == null || email.isBlank()) throw new IllegalArgumentException("Email cannot be empty.");
-        if (email.length() > 150) throw new IllegalArgumentException("Email cannot exceed 150 characters.");
-        if (password == null || password.isBlank()) throw new IllegalArgumentException("Password cannot be empty.");
-        if (password.length() < 8 || password.length() > 128) throw new IllegalArgumentException("Password must contain 8 to 128 characters.");
+        validateEmail(email);
+        validatePassword(password);
 
         email = email.trim().toLowerCase(Locale.ROOT);
 
@@ -121,9 +119,9 @@ public class AuthService {
                 user.setRole(UserRole.ADMIN);
                 user.setStatus(UserStatus.ACTIVE);
 
-                userDao.saveUser(con, user);
+                User savedUser = userDao.saveUser(con, user);
                 transactionManager.commit(con);
-                logger.info("Initial admin created successfully. User ID: {}", user.getId());
+                logger.info("Initial admin created successfully. User ID: {}", savedUser.getId());
             } 
             catch (SQLException | RuntimeException e) {
                 try {
@@ -140,15 +138,26 @@ public class AuthService {
     }
     
     private void validateRegistration(RegisterRequestDTO request) {
-        if (request == null) throw new IllegalArgumentException("Registration request cannot be null.");
-        if (request.getEmail() == null || request.getEmail().isBlank()) throw new IllegalArgumentException("Email cannot be empty.");
-        if (request.getEmail().trim().length() > 150) throw new IllegalArgumentException("Email cannot exceed 150 characters.");
-        if (request.getPassword() == null || request.getPassword().isBlank()) throw new IllegalArgumentException("Password cannot be empty.");
-        if (request.getPassword().length() < 8 || request.getPassword().length() > 128) throw new IllegalArgumentException("Password must contain 8 to 128 characters.");
+        validateEmail(request.getEmail());
+        validatePassword(request.getPassword());
         if (request.getFullName() == null || request.getFullName().isBlank()) throw new IllegalArgumentException("Full name cannot be empty.");
         if (request.getFullName().trim().length() > 120) throw new IllegalArgumentException("Full name cannot exceed 120 characters.");
         if (request.getDateOfBirth() == null || request.getDateOfBirth().isAfter(LocalDate.now()) || request.getDateOfBirth().isBefore(LocalDate.now().minusYears(120))) throw new IllegalArgumentException("Enter a valid date of birth.");
         if (request.getGender() == null) throw new IllegalArgumentException("Gender must be selected.");
         if (request.getPhone() != null && !request.getPhone().isBlank() && (request.getPhone().trim().length() > 15)) throw new IllegalArgumentException("Enter a valid phone number.");
+    }
+
+    private void validateEmail(String email) {
+        if (email == null || email.isBlank()) throw new IllegalArgumentException("Email cannot be empty.");
+        email = email.trim();
+        if (email.length() > 150 || !email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) throw new IllegalArgumentException("Enter a valid email address.");
+    }
+
+    private void validatePassword(String password) {
+        if (password == null || password.length() < 8 || password.length() > 128) throw new IllegalArgumentException("Password must contain 8 to 128 characters.");
+        if (!password.matches(".*[A-Z].*")) throw new IllegalArgumentException("Password must contain at least one uppercase letter.");
+        if (!password.matches(".*[a-z].*")) throw new IllegalArgumentException("Password must contain at least one lowercase letter.");
+        if (!password.matches(".*[0-9].*")) throw new IllegalArgumentException("Password must contain at least one digit.");
+        if (!password.matches(".*[@#$%^&+=!].*")) throw new IllegalArgumentException("Password must contain at least one special character.");
     }
 }

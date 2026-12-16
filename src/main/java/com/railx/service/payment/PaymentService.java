@@ -17,25 +17,27 @@ import com.railx.model.Payment;
 import com.railx.model.enums.BookingStatus;
 import com.railx.model.enums.PaymentMethod;
 import com.railx.model.enums.PaymentStatus;
+import com.railx.service.auth.SessionManager;
 
 public class PaymentService {
-
     private static final Logger logger = LoggerFactory.getLogger(PaymentService.class);
-
     private final TransactionManager transactionManager;
     private final BookingDAO bookingDAO;
     private final PaymentDAO paymentDAO;
     private final PaymentGateway paymentGateway;
+    private final SessionManager sessionManager;
 
-    public PaymentService(TransactionManager transactionManager,BookingDAO bookingDAO, PaymentDAO paymentDAO, PaymentGateway paymentGateway) {
+    public PaymentService(TransactionManager transactionManager, BookingDAO bookingDAO, PaymentDAO paymentDAO, PaymentGateway paymentGateway, SessionManager sessionManager) {
         this.transactionManager = transactionManager;
         this.bookingDAO = bookingDAO;
         this.paymentDAO = paymentDAO;
         this.paymentGateway = paymentGateway;
+        this.sessionManager = sessionManager;
     }
 
-    public Payment processPayment(Long userId, Long bookingId, PaymentMethod paymentMethod, String idempotencyKey) throws SQLException {
-        if (userId == null || userId <= 0) throw new IllegalArgumentException("Invalid user ID");
+    public Payment processPayment(Long bookingId, PaymentMethod paymentMethod, String idempotencyKey) throws SQLException {
+        Long userId = sessionManager.getCurrentUserId();
+        if (userId == null) throw new SecurityException("Login required.");
         if (bookingId == null || bookingId <= 0) throw new IllegalArgumentException("Invalid booking ID");
         Objects.requireNonNull(paymentMethod, "Payment method cannot be null");
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 64) throw new IllegalArgumentException("Invalid idempotency key");
@@ -84,7 +86,6 @@ public class PaymentService {
             }
             transactionManager.commit(connection);
 
-            logger.info("Payment attempt processed for booking {} with status {}", bookingId, status);
             return payment;
         } 
         catch (SQLException | RuntimeException e) {

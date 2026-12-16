@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.service.auth;
 
 import java.util.Objects;
 
@@ -39,5 +39,9 @@ public class SessionManager {
 
     public boolean isPassenger(){
         return user != null && user.getRole() == UserRole.PASSENGER;
+    }
+
+    public void requireAdmin() {
+        if (!isAdmin()) throw new SecurityException("Admin access required.");
     }
 }

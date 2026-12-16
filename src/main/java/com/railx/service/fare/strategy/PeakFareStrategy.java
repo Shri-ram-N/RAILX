@@ -1,4 +1,4 @@
-package com.railx.service.strategy;
+package com.railx.service.fare.strategy;
 
 import java.math.BigDecimal;
 

@@ -27,6 +27,12 @@
             <version>3.30.6</version>
         </dependency>
 
+        <dependency>
+            <groupId>org.jline</groupId>
+            <artifactId>jline-console-ui</artifactId>
+            <version>3.30.6</version>
+        </dependency>
+
         <!-- Argon2 Password Hashing -->
         <dependency>
             <groupId>de.mkammerer</groupId>
@@ -65,6 +71,15 @@
                 <version>3.14.1</version>
                 <configuration>
                     <release>25</release>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.8.0</version>
+                <configuration>
+                    <mainClass>com.railx.Main</mainClass>
                 </configuration>
             </plugin>
         </plugins>

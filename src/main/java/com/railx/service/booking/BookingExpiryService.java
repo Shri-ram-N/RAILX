@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.service.booking;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -18,6 +18,7 @@ import com.railx.model.SeatAllocation;
 import com.railx.model.enums.AllocationType;
 import com.railx.model.enums.BookingPassengerStatus;
 import com.railx.model.enums.BookingStatus;
+import com.railx.service.reservation.ReservationPromotionService;
 
 public class BookingExpiryService {
     private static final Logger logger = LoggerFactory.getLogger(BookingExpiryService.class);
@@ -35,7 +36,7 @@ public class BookingExpiryService {
         this.promotionService = promotionService;
     }
 
-    public int expirePendingBookings() throws SQLException {
+    public void expirePendingBookings() throws SQLException {
     int expiredCount = 0;
     Connection connection = null;
 
@@ -100,13 +101,9 @@ public class BookingExpiryService {
             }
 
             expiredCount++;
-            logger.info("Booking {} expired successfully", bookingId);
         }
-
         transactionManager.commit(connection);
-        logger.info("Booking expiry completed. Total expired: {}", expiredCount);
-        return expiredCount;
-
+        if (expiredCount > 0) logger.info("Successfully expired {} bookings.", expiredCount);
     }
     catch (SQLException | RuntimeException e) {
         if (connection != null) {
@@ -117,7 +114,6 @@ public class BookingExpiryService {
                 e.addSuppressed(rollbackException);
             }
         }
-
         logger.error("Booking expiry process failed", e);
         throw e;
 

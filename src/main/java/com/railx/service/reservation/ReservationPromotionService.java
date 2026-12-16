@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.service.reservation;
 
 import java.sql.Connection;
 import java.sql.SQLException;

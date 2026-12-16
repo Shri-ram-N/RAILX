@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.security;
 
 import de.mkammerer.argon2.Argon2;
 import de.mkammerer.argon2.Argon2Factory;

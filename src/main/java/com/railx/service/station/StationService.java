@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.service.station;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -10,19 +10,22 @@ import org.slf4j.LoggerFactory;
 import com.railx.dao.StationDAO;
 import com.railx.database.DatabaseConnectionManager;
 import com.railx.model.Station;
+import com.railx.service.auth.SessionManager;
 
 public class StationService {
     private static final Logger logger = LoggerFactory.getLogger(StationService.class);
     private final DatabaseConnectionManager databaseConnectionManager;
     private final StationDAO stationDAO;
+    private final SessionManager sessionManager;
 
-    public StationService(DatabaseConnectionManager databaseConnectionManager, StationDAO stationDAO) {
+    public StationService(DatabaseConnectionManager databaseConnectionManager, StationDAO stationDAO, SessionManager sessionManager) {
         this.databaseConnectionManager = databaseConnectionManager;
         this.stationDAO = stationDAO;
+        this.sessionManager = sessionManager;
     }
 
     public Long createStation(Station station) {
-
+        sessionManager.requireAdmin();
         try (Connection connection = databaseConnectionManager.getConnection()) {
             Long stationId = stationDAO.createStation(connection, station);
             logger.info("Station created successfully with ID: {}", stationId);
@@ -35,6 +38,7 @@ public class StationService {
     }
 
     public boolean updateStation(Station station) {
+        sessionManager.requireAdmin();
         try (Connection connection = databaseConnectionManager.getConnection()) {
             int rowsUpdated = stationDAO.updateStation(connection, station);
             if (rowsUpdated > 0) {

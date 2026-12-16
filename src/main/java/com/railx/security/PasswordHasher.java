@@ -1,4 +1,4 @@
-package com.railx.service;
+package com.railx.security;
 
 public interface PasswordHasher {
     
