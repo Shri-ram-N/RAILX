@@ -3,6 +3,7 @@ package com.railx.presentation.cli;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 
 import com.railx.dto.RegisterRequestDTO;
@@ -31,17 +32,20 @@ public class AuthMenu {
 
     private boolean login() {
         try {
-            String email = inputRenderer.readRequiredText("Email");
-            String password = inputRenderer.readPassword("Password");
+            String email = inputRenderer.readEmail();
+            String password = inputRenderer.readRequiredPassword("Password");
+
             authService.login(email, password);
-            inputRenderer.printMessage("");
-            inputRenderer.printMessage("Login successful!");
+
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg("Login successful!");
+            inputRenderer.printMsg("");
             return true;
 
         } 
         catch (SQLException | RuntimeException e) {
-            inputRenderer.printMessage("");
-            inputRenderer.printMessage("Login failed: " + e.getMessage());
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg("Login failed: " + e.getMessage());
             return false;
         }
     }
@@ -49,45 +53,63 @@ public class AuthMenu {
     private void register() {
         try {
             String fullName = inputRenderer.readRequiredText("Full name");
-            String email = inputRenderer.readRequiredText("Email");
-            String password = inputRenderer.readPassword("Password");
+            String email = inputRenderer.readEmail();
+
+            String password = inputRenderer.readRegistrationPassword("Password");
+
             LocalDate dateOfBirth = readDateOfBirth();
             Gender gender = readGender();
-            String phone = inputRenderer.readText("Phone number").trim();
-            if (phone.isEmpty()) phone = null;
 
-            RegisterRequestDTO request = new RegisterRequestDTO(email,password,fullName,dateOfBirth,gender,phone);
+            String phone = inputRenderer.readText("Phone number");
+            phone = (phone == null || phone.isBlank()) ? null : phone.trim();
+
+            RegisterRequestDTO request = new RegisterRequestDTO( email, password,fullName, dateOfBirth, gender, phone);
 
             authService.register(request);
-            inputRenderer.printMessage("Registration successful!");
-            inputRenderer.printMessage("You can now log in.");
+
+            inputRenderer.printMsg("Registration successful!");
+            inputRenderer.printMsg("You can now log in.");
 
         } 
         catch (SQLException | RuntimeException e) {
-            inputRenderer.printMessage("Registration failed: " + e.getMessage());
+            inputRenderer.printMsg("Registration failed: " + e.getMessage());
         }
     }
 
     private LocalDate readDateOfBirth() {
         while (true) {
             String value = inputRenderer.readRequiredText("Date of birth (YYYY-MM-DD)");
+
             try {
-                return LocalDate.parse(value);
+                LocalDate dob = LocalDate.parse(value);
+
+                if (dob.isAfter(LocalDate.now())) {
+                    inputRenderer.printMsg("Date of birth cannot be in the future.");
+                    continue;
+                }
+
+                return dob;
+
             } 
             catch (DateTimeParseException e) {
-                inputRenderer.printMessage("Invalid date. Use YYYY-MM-DD format.");
+                inputRenderer.printMsg("Invalid date. Use YYYY-MM-DD format.");
             }
         }
     }
 
     private Gender readGender() {
-        List<MenuOption> options = List.of(new MenuOption("MALE", "Male"), new MenuOption("FEMALE", "Female"),new MenuOption("OTHER", "Other"));
+        List<MenuOption> options = new ArrayList<>();
+        for (Gender gender : Gender.values()) {
+            options.add(new MenuOption(gender.name(), gender.name()));
+        }
+
         while (true) {
             try {
-                String selected = menuRenderer.showMenu("gender", "SELECT GENDER",options);
-                if (selected != null) return Gender.valueOf(selected);
+                String selected = menuRenderer.showMenu("gender","SELECT GENDER",options);
 
-                inputRenderer.printMessage("Please select a gender.");
+                if (selected != null) return Gender.valueOf(selected);
+                inputRenderer.printMsg("Please select a gender.");
+
             } 
             catch (java.io.IOException e) {
                 throw new RuntimeException("Unable to display gender menu.", e);

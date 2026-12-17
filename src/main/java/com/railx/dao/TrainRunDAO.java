@@ -19,4 +19,6 @@ public interface TrainRunDAO {
     int updateTrainRunStatus(Connection connection, Long trainRunId, TrainRunStatus status) throws SQLException;
 
     TrainRun findTrainRunById(Connection connection, Long trainRunId) throws SQLException;
+
+    List<TrainRun> findAllTrainRuns(Connection connection) throws SQLException;
 }

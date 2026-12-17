@@ -9,18 +9,20 @@ import com.railx.model.enums.PaymentStatus;
 import com.railx.model.enums.TravelClass;
 
 public class BookingResponseDTO {
+    private final Long bookingId;
     private final String pnr;
     private final String trainName;
     private final String sourceStation;
     private final String destinationStation;
-    private final List<PassengerDTO> passengerDetails;
+    private final List<BookingPassengerResponseDTO> passengerDetails;
     private final BigDecimal totalFare;
     private final BookingStatus bookingStatus;
     private final PaymentStatus paymentStatus;
     private final LocalDate journeyDate;
     private final TravelClass travelClass;
 
-    public BookingResponseDTO(String pnr, String trainName, String sourceStation, String destinationStation, List<PassengerDTO> passengerDetails, BigDecimal totalFare, BookingStatus bookingStatus, PaymentStatus paymentStatus, LocalDate journeyDate, TravelClass travelClass) {
+    public BookingResponseDTO(Long bookingId, String pnr, String trainName, String sourceStation, String destinationStation, List<BookingPassengerResponseDTO> passengerDetails, BigDecimal totalFare, BookingStatus bookingStatus, PaymentStatus paymentStatus, LocalDate journeyDate, TravelClass travelClass) {
+        this.bookingId = bookingId;
         this.pnr = pnr;
         this.trainName = trainName;
         this.sourceStation = sourceStation;
@@ -31,6 +33,10 @@ public class BookingResponseDTO {
         this.paymentStatus = paymentStatus;
         this.journeyDate = journeyDate;
         this.travelClass = travelClass;
+    }
+
+    public Long getBookingId() {
+        return bookingId;
     }
 
     public String getPnr() {
@@ -49,7 +55,7 @@ public class BookingResponseDTO {
         return destinationStation;
     }
 
-    public List<PassengerDTO> getPassengerDetails() {
+    public List<BookingPassengerResponseDTO> getPassengerDetails() {
         return passengerDetails;
     }
 

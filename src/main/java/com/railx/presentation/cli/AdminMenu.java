@@ -10,49 +10,55 @@ public class AdminMenu {
     private final MenuRenderer menuRenderer;
     private final InputRenderer inputRenderer;
     private final AuthService authService;
+    private final UserManagementMenu userManagementMenu;
+    private final CoachBerthManagementMenu coachBerthManagementMenu;
+    private final TrainManagementMenu trainManagementMenu;
+    private final StationManagementMenu stationManagementMenu;
+    private final TrainScheduleManagementMenu trainScheduleManagementMenu;
+    private final BookingMonitoringMenu bookingMonitoringMenu;
 
-    public AdminMenu(MenuRenderer menuRenderer,InputRenderer inputRenderer, AuthService authService) {
+    public AdminMenu(MenuRenderer menuRenderer, InputRenderer inputRenderer, AuthService authService,UserManagementMenu userManagementMenu, CoachBerthManagementMenu coachBerthManagementMenu,TrainManagementMenu trainManagementMenu, StationManagementMenu stationManagementMenu,TrainScheduleManagementMenu trainScheduleManagementMenu, BookingMonitoringMenu bookingMonitoringMenu) {
         this.menuRenderer = menuRenderer;
         this.inputRenderer = inputRenderer;
         this.authService = authService;
+        this.userManagementMenu = userManagementMenu;
+        this.coachBerthManagementMenu = coachBerthManagementMenu;
+        this.trainManagementMenu = trainManagementMenu;
+        this.stationManagementMenu = stationManagementMenu;
+        this.trainScheduleManagementMenu = trainScheduleManagementMenu;
+        this.bookingMonitoringMenu = bookingMonitoringMenu;
     }
 
     public void show() throws IOException {
         boolean running = true;
+
         List<MenuOption> options = List.of(
                 new MenuOption("trains", "Manage Trains"),
                 new MenuOption("stations", "Manage Stations"),
                 new MenuOption("schedules", "Manage Train Schedules"),
-                new MenuOption("coaches", "Manage Coaches"),
-                new MenuOption("berths", "Manage Berths"),
+                new MenuOption("coaches", "Manage Coaches & Berths"),
                 new MenuOption("bookings", "Monitor Bookings"),
+                new MenuOption("users", "Manage Users"),
                 new MenuOption("logout", "Logout")
         );
 
         while (running) {
-            String selected = menuRenderer.showMenu("adminMenu","ADMIN DASHBOARD",options);
+            String selected = menuRenderer.showMenu("adminMenu", "ADMIN DASHBOARD", options);
             if (selected == null) break;
+
             switch (selected) {
-
-                case "trains" -> inputRenderer.printMessage("Manage Trains selected.");
-
-                case "stations" -> inputRenderer.printMessage("Manage Stations selected.");
-
-                case "schedules" -> inputRenderer.printMessage("Manage Train Schedules selected.");
-
-                case "coaches" -> inputRenderer.printMessage("Manage Coaches selected.");
-
-                case "berths" -> inputRenderer.printMessage("Manage Berths selected.");
-
-                case "bookings" -> inputRenderer.printMessage("Monitor Bookings selected.");
-
+                case "trains" -> trainManagementMenu.show();
+                case "stations" -> stationManagementMenu.show();
+                case "schedules" -> trainScheduleManagementMenu.show();
+                case "coaches" -> coachBerthManagementMenu.show();
+                case "bookings" -> bookingMonitoringMenu.show();
+                case "users" -> userManagementMenu.show();
                 case "logout" -> {
                     authService.logout();
-                    inputRenderer.printMessage("Logged out successfully.");
+                    inputRenderer.printMsg("Logged out successfully.");
                     running = false;
                 }
-
-                default -> inputRenderer.printMessage("Invalid selection.");
+                default -> inputRenderer.printMsg("Invalid selection.");
             }
         }
     }

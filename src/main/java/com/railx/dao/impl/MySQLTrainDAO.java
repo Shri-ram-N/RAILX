@@ -49,7 +49,7 @@ public class MySQLTrainDAO implements TrainDAO {
                     from coaches c
                     join berths b on b.coach_id = c.id
                     where c.train_id = tr.train_id
-                      and c.class_type = ?
+                    and c.class_type = ?
                 ) as total_berths,
 
                 (
@@ -58,11 +58,11 @@ public class MySQLTrainDAO implements TrainDAO {
                     join berths b on b.id = sa.berth_id
                     join coaches c on c.id = b.coach_id
                     where sa.train_run_id = tr.train_run_id
-                      and c.class_type = ?
-                      and sa.allocation_type = 'CONFIRMED'
-                      and sa.status = 'ACTIVE'
-                      and sa.from_sequence < ?
-                      and sa.to_sequence > ?
+                    and c.class_type = ?
+                    and sa.allocation_type = 'CONFIRMED'
+                    and sa.status = 'ACTIVE'
+                    and sa.from_sequence < ?
+                    and sa.to_sequence > ?
                 ) as occupied_confirmed,
 
                 (
@@ -70,8 +70,8 @@ public class MySQLTrainDAO implements TrainDAO {
                     from coaches c
                     join berths b on b.coach_id = c.id
                     where c.train_id = tr.train_id
-                      and c.class_type = ?
-                      and b.rac_eligible = true
+                    and c.class_type = ?
+                    and b.rac_eligible = true
                 ) as total_rac_positions,
 
                 (
@@ -80,11 +80,11 @@ public class MySQLTrainDAO implements TrainDAO {
                     join berths b on b.id = sa.berth_id
                     join coaches c on c.id = b.coach_id
                     where sa.train_run_id = tr.train_run_id
-                      and c.class_type = ?
-                      and sa.allocation_type = 'RAC'
-                      and sa.status = 'ACTIVE'
-                      and sa.from_sequence < ?
-                      and sa.to_sequence > ?
+                    and c.class_type = ?
+                    and sa.allocation_type = 'RAC'
+                    and sa.status = 'ACTIVE'
+                    and sa.from_sequence < ?
+                    and sa.to_sequence > ?
                 ) as occupied_rac_positions
 
             from train_runs tr
@@ -97,15 +97,10 @@ public class MySQLTrainDAO implements TrainDAO {
         select exists(
             select 1
             from train_stops src
-            join train_stops dest
-                on src.train_run_id = dest.train_run_id
-            join train_runs tr
-                on src.train_run_id = tr.train_run_id
+            join train_stops dest on src.train_run_id = dest.train_run_id
+            join train_runs tr on src.train_run_id = tr.train_run_id
             where src.stop_sequence < dest.stop_sequence
-              and tr.status = 'SCHEDULED'
-              and tr.train_run_id = ?
-              and src.id = ?
-              and dest.id = ?
+            and tr.status = 'SCHEDULED' and tr.train_run_id = ? and src.id = ? and dest.id = ?
         )
         """;
 

@@ -21,6 +21,7 @@ import com.railx.dao.PassengerDAO;
 import com.railx.dao.SeatAllocationDAO;
 import com.railx.dao.TrainDAO;
 import com.railx.database.TransactionManager;
+import com.railx.dto.BookingPassengerResponseDTO;
 import com.railx.dto.BookingRequestDTO;
 import com.railx.dto.BookingResponseDTO;
 import com.railx.dto.PassengerDTO;
@@ -80,135 +81,224 @@ public class BookingService {
         }
     }
 
-    public BookingResponseDTO bookTicket(BookingRequestDTO request) {
-    Long userId = sessionManager.getCurrentUserId();
-    if (userId == null) throw new SecurityException("Login required.");
-    validateBookingRequest(request);
+    public BookingResponseDTO bookTicket(BookingRequestDTO request){
+        Long userId = sessionManager.getCurrentUserId();
+        if (userId == null) throw new SecurityException("Login required.");
+        validateBookingRequest(request);
 
-    try (Connection connection = transactionManager.begin()) {
-        try {
-            validateJourney(connection, request);
-            validateTravelClass(connection, request);
-            validatePassengerProfiles(connection, userId, request);
+        try (Connection connection = transactionManager.begin()) {
+            try {
+                validateJourney(connection, request);
+                validateTravelClass(connection, request);
+                validatePassengerProfiles(connection, userId, request);
 
-            int[] sequences = getJourneySequences(connection, request);
+                int[] sequences = getJourneySequences(connection, request);
 
-            List<Berth> availableBerths = seatAllocationDAO.findAvailableConfirmedBerths(connection,request.getTrainRunId(),request.getTravelClass(),sequences[0],sequences[1]);
-            Map<Long, List<Integer>> availableRacPositions = seatAllocationDAO.findAvailableRacPositions(connection,request.getTrainRunId(),request.getTravelClass(),sequences[0],sequences[1]);
+                List<Berth> availableBerths = seatAllocationDAO.findAvailableConfirmedBerths(connection,request.getTrainRunId(),request.getTravelClass(),sequences[0],sequences[1]);
+                Map<Long, List<Integer>> availableRacPositions = seatAllocationDAO.findAvailableRacPositions(connection,request.getTrainRunId(),request.getTravelClass(),sequences[0],sequences[1]);
 
-            int totalPassengers = request.getPassengers().size();
-            int confirmedPassengers = Math.min(totalPassengers,availableBerths.size());
-            int availableRacCount = countAvailableRacPositions(availableRacPositions,availableBerths,confirmedPassengers);
-            int remainingPassengers = totalPassengers - confirmedPassengers;
-            int racPassengers = Math.min(remainingPassengers,availableRacCount);
+                int totalPassengers = request.getPassengers().size();
+                int confirmedPassengers = Math.min(totalPassengers,availableBerths.size());
+                int availableRacCount = countAvailableRacPositions(availableRacPositions,availableBerths,confirmedPassengers);
+                int remainingPassengers = totalPassengers - confirmedPassengers;
+                int racPassengers = Math.min(remainingPassengers,availableRacCount);
 
-            List<BookingPassengerStatus> passengerStatuses = new ArrayList<>();
+                List<BookingPassengerStatus> passengerStatuses = new ArrayList<>();
 
-            for (int i=0;i<totalPassengers;i++) {
-                BookingPassengerStatus status;
+                for (int i=0;i<totalPassengers;i++) {
+                    BookingPassengerStatus status;
 
-                if (i < confirmedPassengers) status = BookingPassengerStatus.CONFIRMED;
-                else if (i < confirmedPassengers + racPassengers) status = BookingPassengerStatus.RAC;
-                else status = BookingPassengerStatus.WAITLISTED;
+                    if (i < confirmedPassengers) status = BookingPassengerStatus.CONFIRMED;
+                    else if (i < confirmedPassengers + racPassengers) status = BookingPassengerStatus.RAC;
+                    else status = BookingPassengerStatus.WAITLISTED;
 
-                passengerStatuses.add(status);
+                    passengerStatuses.add(status);
+                }
+
+                List<BookingPassenger> passengers = new ArrayList<>();
+
+                for (int i=0;i<totalPassengers;i++) {
+                    PassengerDTO passengerDTO = request.getPassengers().get(i);
+                    BookingPassenger passenger = new BookingPassenger();
+                    passenger.setPassengerProfileId(passengerDTO.getPassengerProfileId());
+                    passenger.setPassengerName(passengerDTO.getPassengerName());
+                    passenger.setPassengerAge(passengerDTO.getPassengerAge());
+                    passenger.setPassengerGender(passengerDTO.getPassengerGender());
+                    passenger.setReservationStatus(passengerStatuses.get(i));
+                    passengers.add(passenger);
+                }
+
+                int maxQueuePosition = bookingPassengerDAO.getMaxQueuePosition(connection,request.getTrainRunId(),request.getTravelClass(),sequences[0],sequences[1]);
+
+                assignQueuePositions(passengers, maxQueuePosition + 1);
+
+                TrainSearchResponseDTO trainDetails =trainDAO.getTrainRunDetails(connection,request.getTrainRunId());
+
+                if (trainDetails == null) throw new IllegalArgumentException("Train run not found");
+
+                LocalDate journeyDate = trainDetails.getJourneyDate();
+                int segments = sequences[1] - sequences[0];
+                BigDecimal passengerFare = fareService.calculateFare(journeyDate,segments,request.getTravelClass());
+
+                BigDecimal totalFare = passengerFare.multiply(BigDecimal.valueOf(totalPassengers));
+
+                Booking booking = new Booking();
+
+                booking.setPnr(PnrGenerator.generate());
+                booking.setUserId(userId);
+                booking.setTrainRunId(request.getTrainRunId());
+                booking.setSourceStopId(request.getSourceStopId());
+                booking.setDestinationStopId(request.getDestinationStopId());
+                booking.setTravelClass(request.getTravelClass());
+                booking.setBookingStatus(BookingStatus.PENDING_PAYMENT);
+                booking.setPaymentStatus(PaymentStatus.PENDING);
+                booking.setTotalFare(totalFare);
+                booking.setPaymentDeadline(LocalDateTime.now().plusMinutes(10));
+
+                Long bookingId = bookingDAO.createBooking(connection,booking);
+                List<BookingPassenger> insertedPassengers =bookingPassengerDAO.insertBookingPassengers(connection,bookingId,passengers,passengerFare);
+
+                if (insertedPassengers == null || insertedPassengers.size() != totalPassengers) throw new SQLException("Not all booking passengers were inserted");
+
+                for (BookingPassenger passenger : insertedPassengers) {
+                    if (passenger.getId() == null || passenger.getId() <= 0) throw new SQLException("Invalid generated booking passenger ID");
+                }
+
+                List<SeatAllocation> confirmedAllocations = createConfirmedAllocations(insertedPassengers,availableBerths,request.getTrainRunId(),sequences[0], sequences[1]);
+                List<SeatAllocation> racAllocations = createRacAllocations(insertedPassengers, availableRacPositions,request.getTrainRunId(),sequences[0],sequences[1],confirmedAllocations);
+
+                List<SeatAllocation> allAllocations = new ArrayList<>(confirmedAllocations);
+
+                allAllocations.addAll(racAllocations);
+
+                if (!allAllocations.isEmpty()) {
+                    int insertedAllocations = seatAllocationDAO.insertSeatAllocations(connection,allAllocations);
+                    int expectedAllocations = confirmedPassengers + racPassengers;
+                    if (insertedAllocations != expectedAllocations) throw new SQLException("Not all seat allocations were inserted");
+                }
+
+                List<BookingPassengerResponseDTO> passengerDetails = new ArrayList<>();
+
+                for (BookingPassenger passenger : insertedPassengers) {
+                    passengerDetails.add(new BookingPassengerResponseDTO(passenger.getId(), passenger.getPassengerProfileId(), passenger.getPassengerName(), passenger.getPassengerAge(), passenger.getPassengerGender(), passenger.getReservationStatus()));
+                }
+
+                BookingResponseDTO response = new BookingResponseDTO(bookingId, booking.getPnr(), trainDetails.getTrainName(), trainDetails.getSourceStationName(), trainDetails.getDestinationStationName(), passengerDetails, booking.getTotalFare(), booking.getBookingStatus(), booking.getPaymentStatus(), journeyDate, booking.getTravelClass());
+                transactionManager.commit(connection);
+                logger.info("Booking completed successfully. PNR: {}, User ID: {}",booking.getPnr(), userId);
+                return response;
+
+            } 
+            catch (SQLException | RuntimeException e) {
+                try {
+                    transactionManager.rollback(connection);
+                } 
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
+                    logger.error("Rollback failed for user ID: {}",userId,e1);
+                }
+
+                logger.error("Booking transaction failed for user ID: {}",userId,e);
+
+                if (e instanceof SQLException) throw new RuntimeException("Database error during booking",e);
+                throw e;
             }
-
-            List<BookingPassenger> passengers = new ArrayList<>();
-
-            for (int i=0;i<totalPassengers;i++) {
-                PassengerDTO passengerDTO = request.getPassengers().get(i);
-                BookingPassenger passenger = new BookingPassenger();
-                passenger.setPassengerProfileId(passengerDTO.getPassengerProfileId());
-                passenger.setPassengerName(passengerDTO.getPassengerName());
-                passenger.setPassengerAge(passengerDTO.getPassengerAge());
-                passenger.setPassengerGender(passengerDTO.getPassengerGender());
-                passenger.setReservationStatus(passengerStatuses.get(i));
-                passengers.add(passenger);
-            }
-
-            int maxQueuePosition = bookingPassengerDAO.getMaxQueuePosition(connection,request.getTrainRunId(),request.getTravelClass(),sequences[0],sequences[1]);
-
-            assignQueuePositions(passengers, maxQueuePosition + 1);
-
-            TrainSearchResponseDTO trainDetails =trainDAO.getTrainRunDetails(connection,request.getTrainRunId());
-
-            if (trainDetails == null) throw new IllegalArgumentException("Train run not found");
-
-            LocalDate journeyDate = trainDetails.getJourneyDate();
-            int segments = sequences[1] - sequences[0];
-            BigDecimal passengerFare = fareService.calculateFare(journeyDate,segments,request.getTravelClass());
-
-            BigDecimal totalFare = passengerFare.multiply(BigDecimal.valueOf(totalPassengers));
-
-            Booking booking = new Booking();
-
-            booking.setPnr(PnrGenerator.generate());
-            booking.setUserId(userId);
-            booking.setTrainRunId(request.getTrainRunId());
-            booking.setSourceStopId(request.getSourceStopId());
-            booking.setDestinationStopId(request.getDestinationStopId());
-            booking.setTravelClass(request.getTravelClass());
-            booking.setBookingStatus(BookingStatus.PENDING_PAYMENT);
-            booking.setPaymentStatus(PaymentStatus.PENDING);
-            booking.setTotalFare(totalFare);
-            booking.setPaymentDeadline(LocalDateTime.now().plusMinutes(10));
-
-            Long bookingId = bookingDAO.createBooking(connection,booking);
-            List<BookingPassenger> insertedPassengers =bookingPassengerDAO.insertBookingPassengers(connection,bookingId,passengers,passengerFare);
-
-            if (insertedPassengers == null || insertedPassengers.size() != totalPassengers) throw new SQLException("Not all booking passengers were inserted");
-
-            for (BookingPassenger passenger : insertedPassengers) {
-                if (passenger.getId() == null || passenger.getId() <= 0) throw new SQLException("Invalid generated booking passenger ID");
-            }
-
-            List<SeatAllocation> confirmedAllocations = createConfirmedAllocations(insertedPassengers,availableBerths,request.getTrainRunId(),sequences[0], sequences[1]);
-            List<SeatAllocation> racAllocations = createRacAllocations(insertedPassengers, availableRacPositions,request.getTrainRunId(),sequences[0],sequences[1],confirmedAllocations);
-
-            List<SeatAllocation> allAllocations = new ArrayList<>(confirmedAllocations);
-
-            allAllocations.addAll(racAllocations);
-
-            if (!allAllocations.isEmpty()) {
-                int insertedAllocations = seatAllocationDAO.insertSeatAllocations(connection,allAllocations);
-                int expectedAllocations = confirmedPassengers + racPassengers;
-                if (insertedAllocations != expectedAllocations) throw new SQLException("Not all seat allocations were inserted");
-            }
-
-            List<PassengerDTO> passengerDetails = new ArrayList<>();
-
-            for (BookingPassenger passenger : insertedPassengers) {
-                passengerDetails.add(new PassengerDTO(passenger.getPassengerProfileId(), passenger.getPassengerName(),passenger.getPassengerAge(),passenger.getPassengerGender()));
-            }
-
-            BookingResponseDTO response = new BookingResponseDTO(booking.getPnr(),trainDetails.getTrainName(),trainDetails.getSourceStationName(),trainDetails.getDestinationStationName(),passengerDetails,booking.getTotalFare(),booking.getBookingStatus(),booking.getPaymentStatus(),journeyDate,booking.getTravelClass());
-            transactionManager.commit(connection);
-            logger.info("Booking completed successfully. PNR: {}, User ID: {}",booking.getPnr(), userId);
-            return response;
 
         } 
-        catch (SQLException | RuntimeException e) {
+        catch (SQLException e) {
+            logger.error("Unable to establish or close booking connection for user ID: {}",userId,e);
+            throw new RuntimeException("Unable to process booking",e);
+        }
+    }
+
+    public List<Booking> getMyBookings() {
+        Long userId = sessionManager.getCurrentUserId();
+        if (userId == null) throw new SecurityException("Login required.");
+
+        try (Connection connection = transactionManager.begin()) {
             try {
-                transactionManager.rollback(connection);
+                List<Booking> bookings = bookingDAO.findBookingsByUserId(connection, userId);
+                transactionManager.commit(connection);
+                return bookings;
+
             } 
-            catch (SQLException rollbackException) {
-                e.addSuppressed(rollbackException);
-                logger.error("Rollback failed for user ID: {}",userId,rollbackException);
+            catch (SQLException | RuntimeException e) {
+                try {
+                    transactionManager.rollback(connection);
+                } 
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
+                    logger.error("Rollback failed while retrieving bookings for user ID: {}", userId, e1);
+                }
+
+                logger.error("Failed to retrieve bookings for user ID: {}", userId, e);
+                if (e instanceof SQLException) throw new RuntimeException("Database error while retrieving bookings", e);
+                throw e;
             }
 
-            logger.error("Booking transaction failed for user ID: {}",userId,e);
-
-            if (e instanceof SQLException) throw new RuntimeException("Database error during booking",e);
-            throw e;
+        } 
+        catch (SQLException e) {
+            logger.error("Unable to establish or close booking connection for user ID: {}", userId, e);
+            throw new RuntimeException("Unable to retrieve bookings", e);
         }
-
-    } 
-    catch (SQLException e) {
-        logger.error("Unable to establish or close booking connection for user ID: {}",userId,e);
-        throw new RuntimeException("Unable to process booking",e);
     }
-}
+
+    public BookingResponseDTO getBookingDetails(Long bookingId) {
+        if (bookingId == null || bookingId <= 0) throw new IllegalArgumentException("Invalid booking ID.");
+        Long userId = sessionManager.getCurrentUserId();
+        if (userId == null) throw new SecurityException("Login required.");
+
+        try (Connection connection = transactionManager.begin()) {
+            try {
+                Booking booking = bookingDAO.findById(connection, bookingId);
+
+                if (booking == null || !userId.equals(booking.getUserId())) throw new IllegalArgumentException("Booking not found.");
+
+                TrainSearchResponseDTO trainDetails = trainDAO.getTrainRunDetails(connection, booking.getTrainRunId());
+                if (trainDetails == null) throw new IllegalStateException("Train details not found.");
+
+                List<TrainRouteStopDTO> route = trainDAO.getTrainRoute(connection, booking.getTrainRunId());
+
+                TrainRouteStopDTO sourceStop = null;
+                TrainRouteStopDTO destinationStop = null;
+
+                for (TrainRouteStopDTO stop : route) {
+                    if (stop.getStopId().equals(booking.getSourceStopId())) sourceStop = stop;
+                    if (stop.getStopId().equals(booking.getDestinationStopId())) destinationStop = stop;
+                }
+
+                if (sourceStop == null || destinationStop == null) throw new IllegalStateException("Booking journey stations not found.");
+
+                List<BookingPassenger> passengers = bookingPassengerDAO.findAllByBookingId(connection, bookingId);
+                List<BookingPassengerResponseDTO> passengerDetails = new ArrayList<>();
+
+                for (BookingPassenger passenger : passengers) {
+                    passengerDetails.add(new BookingPassengerResponseDTO( passenger.getId(),passenger.getPassengerProfileId(),passenger.getPassengerName(),passenger.getPassengerAge(),passenger.getPassengerGender(),passenger.getReservationStatus()));
+                }
+
+                BookingResponseDTO response = new BookingResponseDTO(booking.getId(),booking.getPnr(),trainDetails.getTrainName(),sourceStop.getStationName(),destinationStop.getStationName(),passengerDetails, booking.getTotalFare(),booking.getBookingStatus(),booking.getPaymentStatus(),trainDetails.getJourneyDate(),booking.getTravelClass());
+
+                transactionManager.commit(connection);
+                return response;
+
+            } 
+            catch (SQLException | RuntimeException e) {
+                try {
+                    transactionManager.rollback(connection);
+                } 
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
+                    logger.error("Booking details transaction rollback failed.", e1);
+                }
+
+                throw e;
+            }
+        } 
+        catch (SQLException e) {
+            logger.error("Failed to retrieve booking details.", e);
+            throw new RuntimeException("Unable to retrieve booking details.", e);
+        }
+    }
 
     private void validateJourney(Connection connection, BookingRequestDTO request) throws SQLException {
         boolean validJourney = trainDAO.validateJourneyStops(connection,request.getTrainRunId(),request.getSourceStopId(),request.getDestinationStopId());
@@ -378,5 +468,30 @@ public class BookingService {
     private void validateTravelClass(Connection connection,BookingRequestDTO request) throws SQLException {
         List<TravelClass> classes = trainDAO.getAvailableClasses(connection, request.getTrainRunId());
         if (!classes.contains(request.getTravelClass())) throw new IllegalArgumentException("Requested Class is not available in Train");
+    }
+
+    public List<Booking> getAllBookings() {
+        sessionManager.requireAdmin();
+
+        try (Connection connection = transactionManager.begin()) {
+            try {
+                List<Booking> bookings = bookingDAO.findAllBookings(connection);
+                transactionManager.commit(connection);
+                return bookings;
+            }
+            catch (SQLException | RuntimeException e) {
+                try {
+                    transactionManager.rollback(connection);
+                }
+                catch (SQLException rollbackException) {
+                    e.addSuppressed(rollbackException);
+                }
+                throw e;
+            }
+        }
+        catch (SQLException e) {
+            logger.error("Failed to retrieve all bookings.", e);
+            throw new RuntimeException("Unable to retrieve bookings.", e);
+        }
     }
 }

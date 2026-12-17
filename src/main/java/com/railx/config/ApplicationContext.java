@@ -1,5 +1,6 @@
 package com.railx.config;
 
+import com.railx.dao.ApplicationSetupDAO;
 import com.railx.dao.BerthDAO;
 import com.railx.dao.BookingDAO;
 import com.railx.dao.BookingPassengerDAO;
@@ -11,6 +12,7 @@ import com.railx.dao.StationDAO;
 import com.railx.dao.TrainDAO;
 import com.railx.dao.TrainRunDAO;
 import com.railx.dao.UserDAO;
+import com.railx.dao.impl.MySQLApplicationSetupDAO;
 import com.railx.dao.impl.MySQLBerthDAO;
 import com.railx.dao.impl.MySQLBookingDAO;
 import com.railx.dao.impl.MySQLBookingPassengerDAO;
@@ -38,12 +40,14 @@ import com.railx.service.fare.FareService;
 import com.railx.service.fare.strategy.FareStrategy;
 import com.railx.service.fare.strategy.PeakFareStrategy;
 import com.railx.service.fare.strategy.StandardFareStrategy;
+import com.railx.service.passenger.PassengerProfileService;
 import com.railx.service.payment.MockPaymentGateway;
 import com.railx.service.payment.PaymentService;
 import com.railx.service.reservation.ReservationPromotionService;
 import com.railx.service.station.StationService;
 import com.railx.service.train.TrainRunService;
 import com.railx.service.train.TrainService;
+import com.railx.service.user.UserManagementService;
 
 public class ApplicationContext {
     private final DatabaseConnectionManager connectionManager;
@@ -73,12 +77,16 @@ public class ApplicationContext {
     private final FareService fareService;
     private final ReservationPromotionService reservationPromotionService;
     private final BookingExpiryService bookingExpiryService;
+    private final PassengerProfileService passengerProfileService;
+    private final ApplicationSetupDAO applicationSetupDAO;
+    private final UserManagementService userManagementService;
 
     public ApplicationContext() {
         connectionManager = new DatabaseConnectionManager();
         transactionManager = new JdbcTransactionManager(connectionManager);
         sessionManager = new SessionManager();
         userDAO = new MySQLUserDAO(connectionManager);
+        applicationSetupDAO = new MySQLApplicationSetupDAO();
         trainDAO = new MySQLTrainDAO();
         stationDAO = new MySQLStationDAO();
         trainRunDAO = new MySQLTrainRunDAO();
@@ -96,7 +104,7 @@ public class ApplicationContext {
 
         reservationPromotionService = new ReservationPromotionService(bookingPassengerDAO, seatAllocationDAO);
 
-        authService = new AuthService(userDAO, passengerDAO, new Argon2PasswordHasher(), sessionManager, transactionManager);
+        authService = new AuthService(userDAO, passengerDAO, new Argon2PasswordHasher(), sessionManager, transactionManager,applicationSetupDAO);
         trainService = new TrainService(connectionManager, trainDAO, sessionManager);
         stationService = new StationService(connectionManager, stationDAO, sessionManager);
         trainRunService = new TrainRunService(connectionManager, transactionManager, trainRunDAO, sessionManager);
@@ -105,14 +113,16 @@ public class ApplicationContext {
         paymentService = new PaymentService(transactionManager, bookingDAO, paymentDAO, new MockPaymentGateway(), sessionManager);
         cancellationService = new CancellationService(transactionManager, bookingDAO, bookingPassengerDAO, seatAllocationDAO, reservationPromotionService, sessionManager);
         bookingExpiryService = new BookingExpiryService(transactionManager, bookingDAO, bookingPassengerDAO, seatAllocationDAO, reservationPromotionService);
+        passengerProfileService = new PassengerProfileService(passengerDAO, transactionManager, sessionManager);
+        userManagementService = new UserManagementService(userDAO, transactionManager, sessionManager);
     }
 
     public void start() {
         BookingExpiryScheduler scheduler = new BookingExpiryScheduler(bookingExpiryService);
-        scheduler.start();
+
         try {
             CLIApplication application = new CLIApplication(this);
-            application.start();
+            application.start(scheduler);
         } 
         finally {
             scheduler.stop();
@@ -173,5 +183,13 @@ public class ApplicationContext {
 
     public BookingExpiryService getBookingExpiryService() {
         return bookingExpiryService;
+    }
+
+    public PassengerProfileService getPassengerProfileService() {
+        return passengerProfileService;
+    }
+
+    public UserManagementService getUserManagementService() {
+        return userManagementService;
     }
 }

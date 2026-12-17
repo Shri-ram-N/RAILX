@@ -20,4 +20,8 @@ public interface BookingDAO {
     Booking findByIdForUpdate(Connection connection, Long bookingId) throws SQLException;
 
     List<Long> findExpiredBookingIds(Connection connection) throws SQLException;
+
+    List<Booking> findBookingsByUserId(Connection connection, Long userId) throws SQLException;
+
+    List<Booking> findAllBookings(Connection connection) throws SQLException;
 }

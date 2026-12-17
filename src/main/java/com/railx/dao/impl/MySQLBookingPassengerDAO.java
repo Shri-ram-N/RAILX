@@ -52,6 +52,8 @@ public class MySQLBookingPassengerDAO implements BookingPassengerDAO{
 
     private static final String UPDATE_RESERVATION_STATUS = "update booking_passengers set reservation_status = ?, queue_position = ? where id = ?";
 
+    private static final String FIND_ALL_BY_BOOKING_ID = "select * from booking_passengers where booking_id = ? order by id";
+
     @Override
     public int getMaxQueuePosition(Connection connection, Long trainRunId, TravelClass travelClass, int sourceSequence, int destinationSequence) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(GET_MAX_QUEUE_POSITION)) {
@@ -154,7 +156,6 @@ public class MySQLBookingPassengerDAO implements BookingPassengerDAO{
 
     @Override
     public BookingPassenger findFirstWaitlistedPassenger(Connection connection,Long trainRunId, TravelClass travelClass, int sourceSequence, int destinationSequence) throws SQLException {
-
         if (connection == null) throw new IllegalArgumentException("Connection cannot be null");
         if (trainRunId == null || trainRunId <= 0) throw new IllegalArgumentException("Invalid train run ID");
         if (travelClass == null) throw new IllegalArgumentException("Travel class cannot be null");
@@ -193,8 +194,7 @@ public class MySQLBookingPassengerDAO implements BookingPassengerDAO{
     }
 
     @Override
-    public int updateReservationStatus(Connection connection, Long bookingPassengerId,
-            BookingPassengerStatus status, Integer queuePosition) throws SQLException {
+    public int updateReservationStatus(Connection connection, Long bookingPassengerId, BookingPassengerStatus status, Integer queuePosition) throws SQLException {
 
         if (connection == null) throw new IllegalArgumentException("Connection cannot be null");
         if (bookingPassengerId == null || bookingPassengerId <= 0) throw new IllegalArgumentException("Invalid booking passenger ID");
@@ -232,5 +232,25 @@ public class MySQLBookingPassengerDAO implements BookingPassengerDAO{
         passenger.setQueuePosition(rs.wasNull() ? null : queuePosition);
         passenger.setFare(rs.getBigDecimal("fare"));
         return passenger;
+    }
+
+    @Override
+    public List<BookingPassenger> findAllByBookingId(Connection connection, Long bookingId) throws SQLException {
+        if (connection == null) throw new IllegalArgumentException("Connection cannot be null");
+        if (bookingId == null || bookingId <= 0) throw new IllegalArgumentException("Invalid booking ID");
+
+        List<BookingPassenger> passengers = new ArrayList<>();
+
+        try (PreparedStatement ps = connection.prepareStatement(FIND_ALL_BY_BOOKING_ID)) {
+            ps.setLong(1, bookingId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    passengers.add(mapBookingPassenger(rs));
+                }
+            }
+        }
+
+        return passengers;
     }
 }

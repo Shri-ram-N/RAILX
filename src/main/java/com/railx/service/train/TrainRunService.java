@@ -52,11 +52,20 @@ public class TrainRunService {
     public boolean updateTrainRun(TrainRun trainRun) {
         sessionManager.requireAdmin();
         validateTrainRun(trainRun, true);
+
         try (Connection connection = databaseConnectionManager.getConnection()) {
+            TrainRun existing = trainRunDAO.findTrainRunById(connection, trainRun.getTrainRunId());
+
+            if (existing == null) throw new IllegalArgumentException("Train run not found.");
+
+            if (!existing.getSourceStationId().equals(trainRun.getSourceStationId()) || !existing.getDestinationStationId().equals(trainRun.getDestinationStationId())) {
+                throw new IllegalArgumentException("Source and destination cannot be changed through schedule updates.");
+            }
+
             int rows = trainRunDAO.updateTrainRun(connection, trainRun);
             if (rows > 0) logger.info("Train run updated: {}", trainRun.getTrainRunId());
             return rows > 0;
-        } 
+        }
         catch (SQLException e) {
             logger.error("Failed to update train run: {}", trainRun.getTrainRunId(), e);
             throw new RuntimeException("Unable to update train run.", e);
@@ -85,8 +94,8 @@ public class TrainRunService {
                 try {
                     transactionManager.rollback(connection);
                 } 
-                catch (SQLException rollbackException) {
-                    e.addSuppressed(rollbackException);
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
                 }
             }
             logger.error("Failed to add route stops for train run: {}", trainRunId, e);
@@ -118,6 +127,18 @@ public class TrainRunService {
         catch (SQLException e) {
             logger.error("Failed to cancel train run: {}", trainRunId, e);
             throw new RuntimeException("Unable to cancel train run.", e);
+        }
+    }
+
+    public List<TrainRun> getAllTrainRuns() {
+        sessionManager.requireAdmin();
+
+        try (Connection connection = databaseConnectionManager.getConnection()) {
+            return trainRunDAO.findAllTrainRuns(connection);
+        }
+        catch (SQLException e) {
+            logger.error("Failed to retrieve train runs.", e);
+            throw new RuntimeException("Unable to retrieve train runs.", e);
         }
     }
 

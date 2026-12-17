@@ -29,6 +29,10 @@ public class MySQLBookingDAO implements BookingDAO{
 
     private static final String FIND_EXPIRED_BOOKING_IDS = "select id from bookings where booking_status = 'PENDING_PAYMENT' and payment_deadline is not null and payment_deadline <= current_timestamp order by payment_deadline, id limit 100";
 
+    private static final String FIND_BOOKINGS_BY_USER_ID = "select * from bookings where user_id = ? order by created_at desc";
+
+    private static final String FIND_ALL_BOOKINGS = "select * from bookings order by created_at desc";
+
     @Override
     public Long createBooking(Connection connection, Booking booking) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(CREATE_BOOKING, Statement.RETURN_GENERATED_KEYS)) {
@@ -155,5 +159,76 @@ public class MySQLBookingDAO implements BookingDAO{
             }
         }
         return expiredBookingIds;
+    }
+
+    @Override
+    public List<Booking> findBookingsByUserId(Connection connection, Long userId) throws SQLException {
+        if (connection == null) throw new IllegalArgumentException("Connection cannot be null");
+        if (userId == null || userId <= 0) throw new IllegalArgumentException("Invalid user ID");
+
+        List<Booking> bookings = new ArrayList<>();
+
+        try (PreparedStatement ps = connection.prepareStatement(FIND_BOOKINGS_BY_USER_ID)) {
+            ps.setLong(1, userId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Booking booking = new Booking();
+
+                    booking.setId(rs.getLong("id"));
+                    booking.setPnr(rs.getString("pnr"));
+                    booking.setUserId(rs.getLong("user_id"));
+                    booking.setTrainRunId(rs.getLong("train_run_id"));
+                    booking.setSourceStopId(rs.getLong("source_stop_id"));
+                    booking.setDestinationStopId(rs.getLong("destination_stop_id"));
+                    booking.setTravelClass(TravelClass.valueOf(rs.getString("travel_class")));
+                    booking.setBookingStatus(BookingStatus.valueOf(rs.getString("booking_status")));
+                    booking.setPaymentStatus(PaymentStatus.valueOf(rs.getString("payment_status")));
+                    booking.setTotalFare(rs.getBigDecimal("total_fare"));
+                    booking.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
+
+                    Timestamp deadline = rs.getTimestamp("payment_deadline");
+                    booking.setPaymentDeadline(deadline != null ? deadline.toLocalDateTime() : null);
+
+                    bookings.add(booking);
+                }
+            }
+        }
+
+        return bookings;
+    }
+
+    @Override
+    public List<Booking> findAllBookings(Connection connection) throws SQLException {
+        if (connection == null) throw new IllegalArgumentException("Connection cannot be null");
+
+        List<Booking> bookings = new ArrayList<>();
+
+        try (PreparedStatement ps = connection.prepareStatement(FIND_ALL_BOOKINGS);
+            ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                Booking booking = new Booking();
+
+                booking.setId(rs.getLong("id"));
+                booking.setPnr(rs.getString("pnr"));
+                booking.setUserId(rs.getLong("user_id"));
+                booking.setTrainRunId(rs.getLong("train_run_id"));
+                booking.setSourceStopId(rs.getLong("source_stop_id"));
+                booking.setDestinationStopId(rs.getLong("destination_stop_id"));
+                booking.setTravelClass(TravelClass.valueOf(rs.getString("travel_class")));
+                booking.setBookingStatus(BookingStatus.valueOf(rs.getString("booking_status")));
+                booking.setPaymentStatus(PaymentStatus.valueOf(rs.getString("payment_status")));
+                booking.setTotalFare(rs.getBigDecimal("total_fare"));
+                booking.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
+
+                Timestamp deadline = rs.getTimestamp("payment_deadline");
+                booking.setPaymentDeadline(deadline != null ? deadline.toLocalDateTime() : null);
+
+                bookings.add(booking);
+            }
+        }
+
+        return bookings;
     }
 }

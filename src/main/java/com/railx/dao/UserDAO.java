@@ -2,9 +2,11 @@ package com.railx.dao;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.List;
 
 import com.railx.model.User;
 import com.railx.model.enums.UserRole;
+import com.railx.model.enums.UserStatus;
 
 public interface UserDAO{
 
@@ -19,4 +21,8 @@ public interface UserDAO{
     User findUserByEmail(String email) throws SQLException;
 
     boolean existsByRole(Connection connection, UserRole role) throws SQLException;
+
+    List<User> findAllUsers(Connection connection) throws SQLException;
+
+    boolean updateUserStatus(Connection connection, Long userId, UserStatus status) throws SQLException;
 } 

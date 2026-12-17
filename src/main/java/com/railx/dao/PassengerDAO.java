@@ -15,4 +15,6 @@ public interface PassengerDAO {
     PassengerProfile updateProfile(Connection connection, PassengerProfile profile) throws SQLException;
 
     boolean existsByIdAndUserId(Connection connection, Long passengerProfileId, Long userId) throws SQLException;
+
+    int deleteProfile(Connection connection, Long passengerProfileId, Long userId) throws SQLException;
 }

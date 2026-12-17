@@ -22,6 +22,8 @@ public class MySQLPassengerDAO implements PassengerDAO {
 
     private static final String EXISTS_BY_ID_AND_USER_ID = "select exists(select 1 from passenger_profiles where passenger_profile_id = ? and user_id = ?)";
 
+    private static final String DELETE_PROFILE = "delete from passenger_profiles where passenger_profile_id = ? and user_id = ?";
+
     @Override
     public PassengerProfile saveProfile(Connection connection, PassengerProfile profile) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(INSERT_PROFILE, Statement.RETURN_GENERATED_KEYS)) {
@@ -84,6 +86,19 @@ public class MySQLPassengerDAO implements PassengerDAO {
                 if (rs.next()) return rs.getBoolean(1);
                 return false;
             }
+        }
+    }
+
+    @Override
+    public int deleteProfile(Connection connection, Long passengerProfileId, Long userId) throws SQLException {
+        if (connection == null) throw new IllegalArgumentException("Connection cannot be null");
+        if (passengerProfileId == null || passengerProfileId <= 0) throw new IllegalArgumentException("Invalid passenger profile ID");
+        if (userId == null || userId <= 0) throw new IllegalArgumentException("Invalid user ID");
+
+        try (PreparedStatement ps = connection.prepareStatement(DELETE_PROFILE)) {
+            ps.setLong(1, passengerProfileId);
+            ps.setLong(2, userId);
+            return ps.executeUpdate();
         }
     }
 

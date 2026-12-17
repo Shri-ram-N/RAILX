@@ -22,61 +22,69 @@ public class InputRenderer {
 
     public String readRequiredText(String message) {
         while (true) {
-            String value = readText(message).trim();
-            if (!value.isEmpty()) return value;
-            printMessage("This field cannot be empty. Try again.");
-        }
-    }
-
-    public String readEmail() {
-        while (true) {
-            String email = readRequiredText("Email").toLowerCase().trim();
-
-            if (email.length() > 150) {
-                printMessage("Email cannot exceed 150 characters.");
-                continue;
-            }
-
-            if (email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) return email;
-            printMessage("Please enter a valid email address.");
+            String value = readText(message);
+            if (value != null && !value.isBlank()) return value.trim();
+            printMsg("This field cannot be empty. Try again.");
         }
     }
 
     public String readRequiredPassword(String message) {
         while (true) {
             String password = readPassword(message);
-
             if (password != null && !password.isBlank()) return password;
-            printMessage("Password cannot be empty. Try again.");
+            printMsg("Password cannot be empty. Try again.");
         }
     }
 
-    public String readRegistrationPassword() {
+    public String readEmail() {
         while (true) {
-            String password = readRequiredPassword("Password");
+            String email = readRequiredText("Email").toLowerCase();
+
+            if (email.length() > 150) {
+                printMsg("Email cannot exceed 150 characters.");
+                continue;
+            }
+
+            if (email.matches(
+                    "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+                return email;
+            }
+
+            printMsg("Please enter a valid email address.");
+        }
+    }
+
+    public String readRegistrationPassword(String message) {
+        while (true) {
+            String password = readPassword(message);
+
+            if (password == null || password.isBlank()) {
+                printMsg("Password cannot be empty. Try again.");
+                continue;
+            }
 
             if (password.length() < 8 || password.length() > 128) {
-                printMessage("Password must contain 8 to 128 characters.");
+                printMsg("Password must contain 8 to 128 characters.");
                 continue;
             }
 
             if (!password.matches(".*[A-Z].*")) {
-                printMessage("Password must contain at least one uppercase letter.");
+                printMsg("Password must contain at least one uppercase letter.");
                 continue;
             }
 
             if (!password.matches(".*[a-z].*")) {
-                printMessage("Password must contain at least one lowercase letter.");
+                printMsg("Password must contain at least one lowercase letter.");
                 continue;
             }
 
             if (!password.matches(".*[0-9].*")) {
-                printMessage("Password must contain at least one digit.");
+                printMsg("Password must contain at least one digit.");
                 continue;
             }
 
             if (!password.matches(".*[@#$%^&+=!].*")) {
-                printMessage("Password must contain at least one special character (@#$%^&+=!).");
+                printMsg("Password must contain at least one special character (@#$%^&+=!).");
                 continue;
             }
 
@@ -84,7 +92,7 @@ public class InputRenderer {
         }
     }
 
-    public void printMessage(String message) {
+    public void printMsg(String message) {
         reader.printAbove(message);
     }
 

@@ -16,6 +16,7 @@ import com.railx.model.BookingPassenger;
 import com.railx.model.SeatAllocation;
 import com.railx.model.enums.BookingPassengerStatus;
 import com.railx.model.enums.BookingStatus;
+import com.railx.model.enums.PaymentStatus;
 import com.railx.service.auth.SessionManager;
 import com.railx.service.reservation.ReservationPromotionService;
 
@@ -48,8 +49,10 @@ public class CancellationService {
                 if (passenger == null) throw new IllegalArgumentException("Passenger not found");
 
                 Booking booking = bookingDAO.findById(connection, passenger.getBookingId());
+                
                 if (booking == null) throw new IllegalArgumentException("Booking not found");
-                if (!booking.getUserId().equals(userId)) throw new IllegalArgumentException("You are not authorized to cancel this passenger");
+                if (!booking.getUserId().equals(userId)) throw new SecurityException("You are not authorized to cancel this passenger");
+                if (booking.getPaymentStatus() == PaymentStatus.PENDING) throw new IllegalStateException("Complete payment before cancelling passengers.");
                 if (booking.getBookingStatus() == BookingStatus.CANCELLED || booking.getBookingStatus() == BookingStatus.EXPIRED) throw new IllegalStateException("This booking cannot be cancelled");
 
                 BookingPassengerStatus reservationStatus = passenger.getReservationStatus();
@@ -70,7 +73,10 @@ public class CancellationService {
                 else if (reservationStatus == BookingPassengerStatus.RAC) promotionService.promoteWaitlistedToRac(connection, booking, allocation);
 
                 List<BookingPassenger> activePassengers = bookingPassengerDAO.findActivePassengers(connection, booking.getId());
-                BookingStatus newBookingStatus = activePassengers.isEmpty() ? BookingStatus.CANCELLED : BookingStatus.PARTIALLY_CANCELLED;
+                BookingStatus newBookingStatus;
+
+                if (activePassengers.isEmpty()) newBookingStatus = BookingStatus.CANCELLED; 
+                else newBookingStatus = BookingStatus.PARTIALLY_CANCELLED;
 
                 int updatedBooking = bookingDAO.updateBookingStatus(connection, booking.getId(), newBookingStatus);
                 if (updatedBooking != 1) throw new SQLException("Failed to update booking status");

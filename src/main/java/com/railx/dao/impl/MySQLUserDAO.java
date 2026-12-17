@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.util.List;
 
 import com.railx.dao.UserDAO;
 import com.railx.database.DatabaseConnectionManager;
@@ -29,6 +30,10 @@ public class MySQLUserDAO implements UserDAO {
     private static final String UPDATE_USER = "update users set email = ?, hashed_password = ?, role = ?, status = ? where id = ?";
 
     private static final String EXISTS_BY_ROLE = "select exists(select 1 from users where role = ?)";
+
+    private static final String FIND_ALL_USERS = "select id, email, role, status, created_at, updated_at from users order by id";
+
+    private static final String UPDATE_USER_STATUS = "update users set status = ? where id = ? and role = 'PASSENGER'";
 
     @Override
     public User saveUser(Connection connection, User user) throws SQLException {
@@ -109,6 +114,34 @@ public class MySQLUserDAO implements UserDAO {
             }
         }
         return false;
+    }
+
+    @Override
+    public List<User> findAllUsers(Connection connection) throws SQLException {
+        List<User> users = new java.util.ArrayList<>();
+
+        try (PreparedStatement ps = connection.prepareStatement(FIND_ALL_USERS);
+            ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                Timestamp createdAt = rs.getTimestamp("created_at");
+                Timestamp updatedAt = rs.getTimestamp("updated_at");
+
+                users.add(new User(rs.getLong("id"), rs.getString("email"), null, UserRole.valueOf(rs.getString("role")), UserStatus.valueOf(rs.getString("status")), createdAt != null ? createdAt.toLocalDateTime() : null, updatedAt != null ? updatedAt.toLocalDateTime() : null));
+            }
+        }
+
+        return users;
+    }
+
+    @Override
+    public boolean updateUserStatus(Connection connection, Long userId, UserStatus status) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(UPDATE_USER_STATUS)) {
+            ps.setString(1, status.name());
+            ps.setLong(2, userId);
+
+            return ps.executeUpdate() == 1;
+        }
     }
 
     private User mapUser(ResultSet rs) throws SQLException {

@@ -25,4 +25,5 @@ public interface  BookingPassengerDAO {
 
     int updateReservationStatus(Connection connection,Long bookingPassengerId,BookingPassengerStatus status,Integer queuePosition) throws SQLException;
 
+    List<BookingPassenger> findAllByBookingId(Connection connection, Long bookingId) throws SQLException;
 }

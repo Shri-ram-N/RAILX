@@ -8,6 +8,7 @@ import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.railx.dao.ApplicationSetupDAO;
 import com.railx.dao.PassengerDAO;
 import com.railx.dao.UserDAO;
 import com.railx.database.TransactionManager;
@@ -24,14 +25,16 @@ public class AuthService {
     private final PasswordHasher passwordHasher;
     private final SessionManager sessionManager;
     private final TransactionManager transactionManager;
+    private final ApplicationSetupDAO applicationSetupDAO;
     private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
 
-    public AuthService(UserDAO userDao, PassengerDAO passengerDao, PasswordHasher passwordHasher, SessionManager sessionManager, TransactionManager transactionManager) {
+    public AuthService(UserDAO userDao, PassengerDAO passengerDao, PasswordHasher passwordHasher, SessionManager sessionManager, TransactionManager transactionManager, ApplicationSetupDAO applicationSetupDAO) {
         this.userDao = userDao;
         this.passengerDao = passengerDao;
         this.passwordHasher = passwordHasher;
         this.sessionManager = sessionManager;
         this.transactionManager = transactionManager;
+        this.applicationSetupDAO = applicationSetupDAO;
     }
 
     public void register(RegisterRequestDTO registerRequestDTO) throws SQLException{
@@ -104,37 +107,60 @@ public class AuthService {
     public void bootstrapAdmin(String email, String password) throws SQLException {
         validateEmail(email);
         validatePassword(password);
-
         email = email.trim().toLowerCase(Locale.ROOT);
+        String hashedPassword = passwordHasher.hash(password);
 
-        try (Connection con = transactionManager.begin()) {
+        try (Connection connection = transactionManager.begin()) {
             try {
-                if (userDao.existsByRole(con, UserRole.ADMIN)) throw new IllegalStateException("An admin already exists.");
-                if (userDao.findUserByEmail(con, email) != null) throw new IllegalArgumentException("Email is already registered.");
+                if (applicationSetupDAO.isAdminInitialized(connection)) throw new IllegalStateException("Admin account is already initialized.");
+                if (userDao.existsByRole(connection, UserRole.ADMIN)) throw new IllegalStateException("An admin account already exists.");
+                if (userDao.findUserByEmail(connection, email) != null) throw new IllegalArgumentException("Email is already registered.");
 
-                String hashedPassword = passwordHasher.hash(password);
                 User user = new User();
                 user.setEmail(email);
                 user.setHashedPassword(hashedPassword);
                 user.setRole(UserRole.ADMIN);
                 user.setStatus(UserStatus.ACTIVE);
 
-                User savedUser = userDao.saveUser(con, user);
-                transactionManager.commit(con);
+                User savedUser = userDao.saveUser(connection, user);
+
+                int updated = applicationSetupDAO.markAdminInitialized(connection);
+                if (updated != 1) throw new SQLException("Failed to update application setup.");
+
+                transactionManager.commit(connection);
                 logger.info("Initial admin created successfully. User ID: {}", savedUser.getId());
+
             } 
             catch (SQLException | RuntimeException e) {
                 try {
-                    transactionManager.rollback(con);
+                    transactionManager.rollback(connection);
                 } 
                 catch (SQLException e1) {
                     e.addSuppressed(e1);
                 }
-
                 logger.error("Admin bootstrap failed for email: {}", email, e);
                 throw e;
             }
         }
+    }
+
+    public boolean isAdminInitialized() throws SQLException {
+        try (Connection connection = transactionManager.begin()) {
+            try {
+                boolean initialized = applicationSetupDAO.isAdminInitialized(connection);
+                transactionManager.commit(connection);
+                return initialized;
+            } 
+            catch (SQLException | RuntimeException e) {
+                try {
+                    transactionManager.rollback(connection);
+                } 
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
+                }
+                throw e;
+            }
+        }  
     }
     
     private void validateRegistration(RegisterRequestDTO request) {

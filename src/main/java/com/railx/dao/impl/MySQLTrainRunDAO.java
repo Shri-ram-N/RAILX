@@ -26,6 +26,8 @@ public class MySQLTrainRunDAO implements TrainRunDAO {
 
     private static final String FIND_TRAIN_RUN_BY_ID_SQL = "select train_run_id, train_id, journey_date, arrival_datetime, departure_datetime, status, source_station_id, destination_station_id from train_runs where train_run_id = ?";
 
+    private static final String FIND_ALL_TRAIN_RUNS_SQL = "select train_run_id, train_id, journey_date, arrival_datetime, departure_datetime, status, source_station_id, destination_station_id from train_runs order by journey_date, departure_datetime";
+
     @Override
     public Long createTrainRun(Connection connection, TrainRun trainRun) throws SQLException {
         if (trainRun == null || trainRun.getTrainId() == null || trainRun.getJourneyDate() == null || trainRun.getArrivalDatetime() == null || trainRun.getDepartureDatetime() == null || trainRun.getSourceStationId() == null || trainRun.getDestinationStationId() == null) throw new IllegalArgumentException("Valid train run details are required.");
@@ -116,5 +118,31 @@ public class MySQLTrainRunDAO implements TrainRunDAO {
             }
         }
         return null;
+    }
+
+    @Override
+    public List<TrainRun> findAllTrainRuns(Connection connection) throws SQLException {
+        List<TrainRun> trainRuns = new java.util.ArrayList<>();
+
+        try (PreparedStatement ps = connection.prepareStatement(FIND_ALL_TRAIN_RUNS_SQL);
+            ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                TrainRun trainRun = new TrainRun(
+                        rs.getLong("train_run_id"),
+                        rs.getLong("train_id"),
+                        rs.getDate("journey_date").toLocalDate(),
+                        rs.getTimestamp("arrival_datetime").toLocalDateTime(),
+                        rs.getTimestamp("departure_datetime").toLocalDateTime(),
+                        TrainRunStatus.valueOf(rs.getString("status")),
+                        rs.getLong("source_station_id"),
+                        rs.getLong("destination_station_id")
+                );
+
+                trainRuns.add(trainRun);
+            }
+        }
+
+        return trainRuns;
     }
 }

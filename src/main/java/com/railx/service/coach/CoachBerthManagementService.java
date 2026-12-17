@@ -13,6 +13,8 @@ import com.railx.dao.TrainDAO;
 import com.railx.database.TransactionManager;
 import com.railx.model.Berth;
 import com.railx.model.Coach;
+import com.railx.model.Train;
+import com.railx.model.enums.TrainStatus;
 import com.railx.service.auth.SessionManager;
 
 public class CoachBerthManagementService {
@@ -44,8 +46,9 @@ public class CoachBerthManagementService {
 
         try {
             connection = transactionManager.begin();
-            if (trainDAO.findTrainById(connection, coach.getTrainId()) == null) throw new IllegalArgumentException("Train not found");
-
+            Train train = trainDAO.findTrainById(connection, coach.getTrainId());
+            if (train == null) throw new IllegalArgumentException("Train not found.");
+            if (train.getStatus() != TrainStatus.ACTIVE) throw new IllegalArgumentException("Cannot add coaches to an inactive train.");
             Long coachId = coachDAO.createCoach(connection, coach);
             transactionManager.commit(connection);
             logger.info("Coach {} created with ID {} for train {}", coach.getCoachNumber(), coachId, coach.getTrainId());
@@ -106,8 +109,8 @@ public class CoachBerthManagementService {
                 try {
                     transactionManager.rollback(connection);
                 }
-                catch (SQLException rollbackException) {
-                    e.addSuppressed(rollbackException);
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
                 }
             }
 
@@ -151,8 +154,8 @@ public class CoachBerthManagementService {
                 try {
                     transactionManager.rollback(connection);
                 }
-                catch (SQLException rollbackException) {
-                    e.addSuppressed(rollbackException);
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
                 }
             }
             logger.error("Failed to update RAC configuration for berth {}", berthId, e);
