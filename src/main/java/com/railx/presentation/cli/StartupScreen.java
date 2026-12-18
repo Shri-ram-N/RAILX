@@ -43,12 +43,7 @@ public class StartupScreen {
     private void animateStartup() {
         String[] frames = {"|", "/", "-", "\\"};
 
-        String[] messages = {
-                "Initializing RAILX",
-                "Loading application modules",
-                "Preparing railway services",
-                "Starting reservation engine"
-        };
+        String[] messages = {"Initializing RAILX","Loading application modules","Preparing railway services","Starting reservation engine"};
 
         for (String message : messages) {
             for (int i=0;i<8;i++) {

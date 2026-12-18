@@ -131,6 +131,44 @@ public class CoachBerthManagementService {
         }
     }
 
+    public List<Coach> getCoachesByTrainId(Long trainId) {
+        sessionManager.requireAdmin();
+        if (trainId == null || trainId <= 0) throw new IllegalArgumentException("Invalid train ID");
+
+        Connection connection = null;
+        try {
+            connection = transactionManager.begin();
+            List<Coach> coaches = coachDAO.findCoachesByTrainId(connection, trainId);
+
+            transactionManager.commit(connection);
+            return coaches;
+        }
+        catch (SQLException | RuntimeException e) {
+            if (connection != null) {
+                try {
+                    transactionManager.rollback(connection);
+                }
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
+                }
+            }
+
+            logger.error("Failed to retrieve coaches for train {}", trainId, e);
+            if (e instanceof IllegalArgumentException) throw (IllegalArgumentException) e;
+            throw new RuntimeException("Unable to retrieve coaches", e);
+        }
+        finally {
+            if (connection != null) {
+                try {
+                    connection.close();
+                }
+                catch (SQLException e) {
+                    logger.warn("Failed to close database connection", e);
+                }
+            }
+        }
+    }
+
     public boolean updateRacConfiguration(Long berthId, boolean racEligible, int racCapacity) {
         sessionManager.requireAdmin();
         if (berthId == null || berthId <= 0) throw new IllegalArgumentException("Invalid berth ID");

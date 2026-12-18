@@ -161,6 +161,6 @@ public class TrainRunService {
             if (!stationIds.add(stop.getStationId())) throw new IllegalArgumentException("Duplicate stations are not allowed in a route.");
         }
         if (!stops.get(0).getStationId().equals(trainRun.getSourceStationId())) throw new IllegalArgumentException("First route stop must match the source station.");
-        if (!stops.get(stops.size() - 1).getStationId().equals(trainRun.getDestinationStationId())) throw new IllegalArgumentException("Last route stop must match the destination station.");
+        if (!stops.get(stops.size()-1).getStationId().equals(trainRun.getDestinationStationId())) throw new IllegalArgumentException("Last route stop must match the destination station.");
     }
 }

@@ -21,10 +21,6 @@ public class SessionManager {
         MDC.remove("userId");
     }
 
-    public boolean isLoggedIn(){
-        return this.user != null;
-    }
-
     public User getCurrentUser(){
        return this.user;
     } 
@@ -35,10 +31,6 @@ public class SessionManager {
 
     public boolean isAdmin(){
         return user != null && user.getRole() == UserRole.ADMIN;
-    }
-
-    public boolean isPassenger(){
-        return user != null && user.getRole() == UserRole.PASSENGER;
     }
 
     public void requireAdmin() {

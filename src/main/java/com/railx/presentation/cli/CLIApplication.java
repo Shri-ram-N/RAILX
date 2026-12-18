@@ -38,7 +38,7 @@ public class CLIApplication {
 
             scheduler.start();
 
-            AuthMenu authMenu = new AuthMenu(context.getAuthService(), menuRenderer, inputRenderer);
+            AuthMenu authMenu = new AuthMenu(context.getAuthService(),context.getPasswordResetService(),menuRenderer,inputRenderer);
 
             PassengerMenu passengerMenu = new PassengerMenu(menuRenderer, inputRenderer, context.getAuthService(),context.getTrainService(), context.getStationService(),context.getBookingService(), context.getPaymentService(),context.getPassengerProfileService(), context.getCancellationService());
 
@@ -52,9 +52,9 @@ public class CLIApplication {
 
             TrainScheduleManagementMenu trainScheduleManagementMenu = new TrainScheduleManagementMenu(menuRenderer, inputRenderer, context.getTrainRunService(),context.getTrainService(), context.getStationService());
 
-            BookingMonitoringMenu bookingMonitoringMenu = new BookingMonitoringMenu(menuRenderer, inputRenderer, context.getBookingService());
+            BookingMonitoringMenu bookingMonitoringMenu = new BookingMonitoringMenu(menuRenderer, inputRenderer, context.getBookingService(), context.getTrainService());
 
-            AdminMenu adminMenu = new AdminMenu(menuRenderer, inputRenderer, context.getAuthService(),userManagementMenu, coachBerthManagementMenu,trainManagementMenu, stationManagementMenu,trainScheduleManagementMenu, bookingMonitoringMenu);
+            AdminMenu adminMenu = new AdminMenu(menuRenderer,inputRenderer,context.getAuthService(),userManagementMenu,coachBerthManagementMenu,trainManagementMenu,stationManagementMenu,trainScheduleManagementMenu,bookingMonitoringMenu,context.getTrainService(),context.getStationService(),context.getTrainRunService(),context.getBookingService());
 
             showMainMenu(menuRenderer, inputRenderer, authMenu, passengerMenu, adminMenu);
 
@@ -119,6 +119,7 @@ public class CLIApplication {
         List<MenuOption> options = List.of(
                 new MenuOption("login", "Login"),
                 new MenuOption("register", "Register"),
+                new MenuOption("forgot", "Forgot Password"),
                 new MenuOption("about", "About RAILX"),
                 new MenuOption("exit", "Exit"));
 
@@ -150,6 +151,8 @@ public class CLIApplication {
                 }
 
                 case "register" -> authMenu.showRegister();
+
+                case "forgot" -> authMenu.showForgotPassword();
 
                 case "about" -> {
                     inputRenderer.printMsg("");

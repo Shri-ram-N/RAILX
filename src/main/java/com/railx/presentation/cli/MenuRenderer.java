@@ -20,17 +20,12 @@ public class MenuRenderer {
         this.terminal = terminal;
     }
 
-    public String showMenu(String name, String message, List<MenuOption> options) throws IOException {
-        terminal.writer().println(CLIDesign.TOP);
-        terminal.writer().println(CLIDesign.heading(message));
-        terminal.writer().println(CLIDesign.DIVIDER);
-        terminal.writer().flush();
-
-        ConsolePrompt prompt = new ConsolePrompt(reader, terminal, new ConsolePrompt.UiConfig("> ", "  ", "> ", "  "));
+    public String showMenu(String name,String message,List<MenuOption> options) throws IOException {
+        ConsolePrompt prompt = new ConsolePrompt(reader,terminal,new ConsolePrompt.UiConfig("> ", "  ", "> ", "  "));
 
         PromptBuilder builder = prompt.getPromptBuilder();
 
-        ListPromptBuilder listPrompt = builder.createListPrompt().name(name).message("SELECT AN OPTION");
+        ListPromptBuilder listPrompt = builder.createListPrompt().name(name).message(message);
 
         for (MenuOption option : options) {
             listPrompt.newItem(option.id()).text(option.label()).add();
@@ -40,8 +35,7 @@ public class MenuRenderer {
 
         Map<String, PromptResultItemIF> result = prompt.prompt(builder.build());
 
-        terminal.writer().println(CLIDesign.DIVIDER);
-        terminal.writer().println(CLIDesign.BOTTOM);
+        terminal.writer().println();
         terminal.writer().flush();
 
         if (result.isEmpty() || result.get(name) == null) return null;

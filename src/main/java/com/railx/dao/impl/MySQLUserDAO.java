@@ -35,6 +35,10 @@ public class MySQLUserDAO implements UserDAO {
 
     private static final String UPDATE_USER_STATUS = "update users set status = ? where id = ? and role = 'PASSENGER'";
 
+    private static final String FIND_USERS_BY_STATUS_AND_ROLE = "select id, email, role, status, created_at, updated_at from users where status = ? and role = ? order by id";
+
+    private static final String UPDATE_PASSWORD = "update users set hashed_password = ? where id = ?";
+
     @Override
     public User saveUser(Connection connection, User user) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(INSERT_USER, Statement.RETURN_GENERATED_KEYS)) {
@@ -138,6 +142,36 @@ public class MySQLUserDAO implements UserDAO {
     public boolean updateUserStatus(Connection connection, Long userId, UserStatus status) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(UPDATE_USER_STATUS)) {
             ps.setString(1, status.name());
+            ps.setLong(2, userId);
+
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    @Override
+    public List<User> findUsersByStatusAndRole(Connection connection, UserStatus status, UserRole role) throws SQLException {
+        List<User> users = new java.util.ArrayList<>();
+
+        try (PreparedStatement ps = connection.prepareStatement(FIND_USERS_BY_STATUS_AND_ROLE)) {
+            ps.setString(1, status.name());
+            ps.setString(2, role.name());
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Timestamp createdAt = rs.getTimestamp("created_at");
+                    Timestamp updatedAt = rs.getTimestamp("updated_at");
+                    users.add(new User(rs.getLong("id"),rs.getString("email"),null,UserRole.valueOf(rs.getString("role")),UserStatus.valueOf(rs.getString("status")),createdAt != null ? createdAt.toLocalDateTime() : null,updatedAt != null ? updatedAt.toLocalDateTime() : null));
+                }
+            }
+        }
+
+        return users;
+    }
+
+    @Override
+    public boolean updatePassword(Connection connection, Long userId, String hashedPassword) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(UPDATE_PASSWORD)) {
+            ps.setString(1, hashedPassword);
             ps.setLong(2, userId);
 
             return ps.executeUpdate() == 1;

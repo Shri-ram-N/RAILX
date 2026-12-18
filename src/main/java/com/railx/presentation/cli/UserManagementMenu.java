@@ -37,7 +37,7 @@ public class UserManagementMenu {
             switch (selected) {
                 case "view" -> viewUsers();
                 case "block" -> updateUserStatus(true);
-                case "unblock" -> updateUserStatus(false);
+                case "unblock" -> unblockUser();
                 case "back" -> running = false;
                 default -> inputRenderer.printMsg("Invalid selection.");
             }
@@ -78,14 +78,63 @@ public class UserManagementMenu {
         try {
             Long userId = Long.parseLong(inputRenderer.readRequiredText("Enter User ID: "));
 
-            if (block) {
-                userManagementService.blockUser(userId);
-                inputRenderer.printMsg("User blocked successfully.");
+            userManagementService.blockUser(userId);
+            inputRenderer.printMsg("User blocked successfully.");
+        }
+        catch (NumberFormatException e) {
+            inputRenderer.printMsg("Invalid user ID. Please enter a numeric ID.");
+        }
+        catch (IllegalArgumentException | SecurityException e) {
+            inputRenderer.printMsg(e.getMessage());
+        }
+        catch (SQLException e) {
+            inputRenderer.printMsg("Database error: " + e.getMessage());
+        }
+    }
+
+    private void unblockUser() {
+        try {
+            List<User> blockedUsers = userManagementService.getBlockedUsers();
+
+            if (blockedUsers.isEmpty()) {
+                inputRenderer.printMsg("");
+                inputRenderer.printMsg("No blocked users found.");
+                inputRenderer.printMsg("");
+                return;
             }
-            else {
-                userManagementService.unblockUser(userId);
-                inputRenderer.printMsg("User unblocked successfully.");
+
+            inputRenderer.printMsg(CLIDesign.TOP);
+            inputRenderer.printMsg(CLIDesign.heading("BLOCKED USERS"));
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+            inputRenderer.printMsg(String.format("%-6s %-30s %-12s %-12s", "ID", "EMAIL", "ROLE", "STATUS"));
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+
+            for (User user : blockedUsers) {
+                inputRenderer.printMsg(String.format("%-6d %-30s %-12s %-12s",user.getId(), user.getEmail(), user.getRole(), user.getStatus()));
             }
+
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+            inputRenderer.printMsg("Total blocked users: " + blockedUsers.size());
+            inputRenderer.printMsg(CLIDesign.BOTTOM);
+
+            Long userId = Long.parseLong(inputRenderer.readRequiredText("Enter User ID to unblock: "));
+
+            boolean found = false;
+
+            for (User user : blockedUsers) {
+                if (user.getId().equals(userId)) {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found) {
+                inputRenderer.printMsg("Invalid selection. Enter an ID from the blocked users list.");
+                return;
+            }
+
+            userManagementService.unblockUser(userId);
+            inputRenderer.printMsg("User unblocked successfully.");
         }
         catch (NumberFormatException e) {
             inputRenderer.printMsg("Invalid user ID. Please enter a numeric ID.");

@@ -39,14 +39,24 @@ public class StationService {
 
     public boolean updateStation(Station station) {
         sessionManager.requireAdmin();
+        if (station == null || station.getStationId() == null || station.getStationId() <= 0) throw new IllegalArgumentException("Invalid station details.");
+        if (station.getStationCode() == null || station.getStationCode().isBlank()) throw new IllegalArgumentException("Station code is required.");
+        if (station.getStationName() == null || station.getStationName().isBlank()) throw new IllegalArgumentException("Station name is required.");
+        if (station.getCity() == null || station.getCity().isBlank()) throw new IllegalArgumentException("Station city is required.");
+
         try (Connection connection = databaseConnectionManager.getConnection()) {
+            Station existingStation = stationDAO.findStationById(connection, station.getStationId());
+            if (existingStation == null) throw new IllegalArgumentException("Station not found.");
+
             int rowsUpdated = stationDAO.updateStation(connection, station);
+
             if (rowsUpdated > 0) {
                 logger.info("Station updated: {}", station.getStationId());
                 return true;
             }
+
             return false;
-        } 
+        }
         catch (SQLException e) {
             logger.error("Failed to update station.", e);
             throw new RuntimeException("Unable to update station.", e);

@@ -25,4 +25,8 @@ public interface UserDAO{
     List<User> findAllUsers(Connection connection) throws SQLException;
 
     boolean updateUserStatus(Connection connection, Long userId, UserStatus status) throws SQLException;
+
+    List<User> findUsersByStatusAndRole(Connection connection, UserStatus status, UserRole role) throws SQLException;
+
+    boolean updatePassword(Connection connection, Long userId, String hashedPassword) throws SQLException;
 } 

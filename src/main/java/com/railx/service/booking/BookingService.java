@@ -323,13 +323,18 @@ public class BookingService {
         }
     }
 
-    private void validatePassengerProfiles(Connection connection,Long userId, BookingRequestDTO request) throws SQLException {
-        for (PassengerDTO passenger : request.getPassengers()){
-            if (passenger.getPassengerProfileId() == null){
-                continue;
-            }
-            boolean valid = passengerDAO.existsByIdAndUserId(connection, passenger.getPassengerProfileId(), userId);
-            if (!valid) throw new IllegalArgumentException("Passenger profile does not belong to the logged-in user");
+    private void validatePassengerProfiles(Connection connection, Long userId, BookingRequestDTO request) throws SQLException {
+        Set<Long> passengerProfileIds = new HashSet<>();
+
+        for (PassengerDTO passenger : request.getPassengers()) {
+            Long profileId = passenger.getPassengerProfileId();
+
+            if (profileId == null) continue;
+            if (!passengerProfileIds.add(profileId)) throw new IllegalArgumentException("The same passenger profile cannot be added more than once in a booking.");
+
+            boolean valid = passengerDAO.existsByIdAndUserId(connection, profileId, userId);
+
+            if (!valid) throw new IllegalArgumentException("Passenger profile does not belong to the logged-in user.");
         }
     }
 
@@ -492,6 +497,90 @@ public class BookingService {
         catch (SQLException e) {
             logger.error("Failed to retrieve all bookings.", e);
             throw new RuntimeException("Unable to retrieve bookings.", e);
+        }
+    }
+
+    public List<Booking> getBookingsByTrainId(Long trainId) {
+        sessionManager.requireAdmin();
+
+        if (trainId == null || trainId <= 0) throw new IllegalArgumentException("Invalid train ID.");
+
+        try (Connection connection = transactionManager.begin()) {
+            try {
+                List<Booking> bookings = bookingDAO.findBookingsByTrainId(connection, trainId);
+                transactionManager.commit(connection);
+                return bookings;
+            }
+            catch (SQLException | RuntimeException e) {
+                try {
+                    transactionManager.rollback(connection);
+                }
+                catch (SQLException rollbackException) {
+                    e.addSuppressed(rollbackException);
+                }
+
+                throw e;
+            }
+        }
+        catch (SQLException e) {
+            logger.error("Failed to retrieve bookings for train {}", trainId, e);
+            throw new RuntimeException("Unable to retrieve bookings for train.", e);
+        }
+    }
+
+    public Booking getBookingById(Long bookingId) {
+        sessionManager.requireAdmin();
+
+        if (bookingId == null || bookingId <= 0) throw new IllegalArgumentException("Invalid booking ID.");
+
+        try (Connection connection = transactionManager.begin()) {
+            try {
+                Booking booking = bookingDAO.findById(connection, bookingId);
+                transactionManager.commit(connection);
+                return booking;
+            }
+            catch (SQLException | RuntimeException e) {
+                try {
+                    transactionManager.rollback(connection);
+                }
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
+                }
+                throw e;
+            }
+        }
+        catch (SQLException e) {
+            logger.error("Failed to retrieve booking {}", bookingId, e);
+            throw new RuntimeException("Unable to retrieve booking.", e);
+        }
+    }
+
+    public Booking getBookingByPnr(String pnr) {
+        Long userId = sessionManager.getCurrentUserId();
+        if (userId == null) throw new SecurityException("Please login to view your bookings.");
+        if (pnr == null || pnr.isBlank()) throw new IllegalArgumentException("PNR cannot be empty.");
+
+        pnr = pnr.trim().toUpperCase();
+
+        try (Connection connection = transactionManager.begin()) {
+            try {
+                Booking booking = bookingDAO.findBookingByPnrAndUserId(connection, pnr, userId);
+                transactionManager.commit(connection);
+                return booking;
+            }
+            catch (SQLException | RuntimeException e) {
+                try {
+                    transactionManager.rollback(connection);
+                }
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
+                }
+                throw e;
+            }
+        }
+        catch (SQLException e) {
+            logger.error("Failed to retrieve booking using PNR for user {}", userId, e);
+            throw new RuntimeException("Unable to retrieve booking.", e);
         }
     }
 }

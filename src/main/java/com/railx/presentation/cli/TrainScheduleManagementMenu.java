@@ -19,6 +19,7 @@ import com.railx.presentation.cli.MenuRenderer.MenuOption;
 import com.railx.service.station.StationService;
 import com.railx.service.train.TrainRunService;
 import com.railx.service.train.TrainService;
+import com.railx.util.DateFormats;
 
 public class TrainScheduleManagementMenu {
     private final MenuRenderer menuRenderer;
@@ -65,37 +66,100 @@ public class TrainScheduleManagementMenu {
 
     private void createTrainRun() {
         try {
-            viewTrains();
-
-            Long trainId = readPositiveLong("Enter Train ID: ");
-            Train train = trainService.getTrainById(trainId);
-
-            if (train.getStatus() != TrainStatus.ACTIVE) {
-                inputRenderer.printMsg("Cannot schedule an inactive train.");
-                return;
-            }
-
-            viewStations();
+            Long trainId = selectActiveTrain();
+            if (trainId == null) return;
 
             Long sourceStationId = selectActiveStation("Enter Source Station ID: ");
-            Long destinationStationId = selectActiveStation("Enter Destination Station ID: ");
+            if (sourceStationId == null) return;
 
-            if (sourceStationId.equals(destinationStationId)) {
-                inputRenderer.printMsg("Source and destination stations cannot be the same.");
-                return;
+            Long destinationStationId;
+
+            while (true) {
+                destinationStationId = selectActiveStation("Enter Destination Station ID: ");
+                if (destinationStationId == null) return;
+                if (destinationStationId.equals(sourceStationId)) {
+                    inputRenderer.printMsg("Destination cannot be the same as source station.");
+                    continue;
+                }
+                break;
             }
 
-            LocalDate journeyDate = readDate("Enter Journey Date (yyyy-MM-dd): ");
-            LocalDateTime departureDatetime = readDateTime("Enter Departure DateTime (yyyy-MM-dd HH:mm): ");
-            LocalDateTime arrivalDatetime = readDateTime("Enter Arrival DateTime (yyyy-MM-dd HH:mm): ");
+            LocalDate journeyDate = readJourneyDate();
+            LocalDateTime departureDatetime = readDepartureDateTime(journeyDate);
+            LocalDateTime arrivalDatetime = readArrivalDateTime(departureDatetime);
 
-            TrainRun trainRun = new TrainRun(null,trainId,journeyDate,arrivalDatetime,departureDatetime,TrainRunStatus.SCHEDULED,sourceStationId,destinationStationId);
+            TrainRun trainRun = new TrainRun(null, trainId, journeyDate, arrivalDatetime, departureDatetime,TrainRunStatus.SCHEDULED, sourceStationId, destinationStationId);
 
-            trainRunService.createTrainRun(trainRun);
-            inputRenderer.printMsg("Train run created successfully.");
+            Long trainRunId = trainRunService.createTrainRun(trainRun);
+
+            inputRenderer.printMsg("Train run created successfully. Train Run ID: " + trainRunId);
+            inputRenderer.printMsg("Now configure the route stops for this train run.");
+
+            configureRouteStops(trainRunId, trainRun);
         }
         catch (RuntimeException e) {
-            inputRenderer.printMsg(e.getMessage());
+            inputRenderer.printMsg("Unable to create train run: " + e.getMessage());
+        }
+    }
+
+    private void configureRouteStops(Long trainRunId, TrainRun trainRun) {
+        try {
+            viewStations();
+            int stopCount;
+
+            while (true) {
+                stopCount = readPositiveInt("Enter Total Number of Route Stops (minimum 2): ");
+                if (stopCount >= 2) break;
+                inputRenderer.printMsg("A route must contain at least a source and destination station.");
+            }
+
+            List<TrainStop> stops = new ArrayList<>();
+
+            inputRenderer.printMsg("Configuring source station as the first stop.");
+
+            LocalTime sourceDeparture = readOptionalTime("Enter Source Departure Time (HH:mm): ");
+
+            stops.add(new TrainStop(null, trainRunId, trainRun.getSourceStationId(),1, null, sourceDeparture, 0));
+
+            List<Long> selectedStationIds = new ArrayList<>();
+            selectedStationIds.add(trainRun.getSourceStationId());
+            selectedStationIds.add(trainRun.getDestinationStationId());
+
+            for (int i=2;i<stopCount;i++) {
+                inputRenderer.printMsg("Enter details for Stop " + i);
+                Long stationId;
+                while (true) {
+                    stationId = selectActiveStation("Enter Station ID: ");
+                    if (stationId == null) return;
+                    if (selectedStationIds.contains(stationId)) {
+                        inputRenderer.printMsg("This station is already included in the route.");
+                        continue;
+                    }
+                    break;
+                }
+                selectedStationIds.add(stationId);
+                LocalTime arrivalTime = readOptionalTime("Enter Arrival Time (HH:mm): ");
+                LocalTime departureTime = readOptionalTime("Enter Departure Time (HH:mm): ");
+                int dayOffset = readNonNegativeInt("Enter Day Offset: ");
+
+                stops.add(new TrainStop(null, trainRunId, stationId, i,arrivalTime, departureTime, dayOffset));
+            }
+
+            inputRenderer.printMsg("Configuring destination station as the final stop.");
+
+            LocalTime destinationArrival = readOptionalTime("Enter Destination Arrival Time (HH:mm): ");
+            int destinationDayOffset = readNonNegativeInt("Enter Destination Day Offset: ");
+
+            stops.add(new TrainStop(null, trainRunId, trainRun.getDestinationStationId(),stopCount, destinationArrival, null, destinationDayOffset));
+
+            trainRunService.addRouteStops(trainRunId, stops);
+
+            inputRenderer.printMsg("Route stops configured successfully.");
+            inputRenderer.printMsg("Train run is now configured with its complete route.");
+        }
+        catch (RuntimeException e) {
+            inputRenderer.printMsg("Route configuration failed: " + e.getMessage());
+            inputRenderer.printMsg("You can configure the route later using Add Route Stops.");
         }
     }
 
@@ -115,9 +179,9 @@ public class TrainScheduleManagementMenu {
             for (TrainRun run : trainRuns) {
                 inputRenderer.printMsg("Train Run ID       : " + run.getTrainRunId());
                 inputRenderer.printMsg("Train ID           : " + run.getTrainId());
-                inputRenderer.printMsg("Journey Date       : " + run.getJourneyDate());
-                inputRenderer.printMsg("Departure          : " + run.getDepartureDatetime());
-                inputRenderer.printMsg("Arrival            : " + run.getArrivalDatetime());
+                inputRenderer.printMsg("Journey Date       : " + run.getJourneyDate().format(DateFormats.DATE));
+                inputRenderer.printMsg("Departure          : " + run.getDepartureDatetime().format(DateFormats.DATE_TIME));
+                inputRenderer.printMsg("Arrival            : " + run.getArrivalDatetime().format(DateFormats.DATE_TIME));
                 inputRenderer.printMsg("Source Station ID  : " + run.getSourceStationId());
                 inputRenderer.printMsg("Destination ID     : " + run.getDestinationStationId());
                 inputRenderer.printMsg("Status             : " + run.getStatus());
@@ -151,9 +215,9 @@ public class TrainScheduleManagementMenu {
             inputRenderer.printMsg("Source and destination stations cannot be changed here.");
             inputRenderer.printMsg("Only the journey date and schedule times can be updated.");
 
-            LocalDate journeyDate = readDate("Enter New Journey Date (yyyy-MM-dd): ");
-            LocalDateTime departureDatetime = readDateTime("Enter New Departure DateTime (yyyy-MM-dd HH:mm): ");
-            LocalDateTime arrivalDatetime = readDateTime("Enter New Arrival DateTime (yyyy-MM-dd HH:mm): ");
+            LocalDate journeyDate = readDate("Enter New Journey Date (DD-MM-YYYY): ");
+            LocalDateTime departureDatetime = readDateTime("Enter New Departure DateTime (DD-MM-YYYY HH:mm): ");
+            LocalDateTime arrivalDatetime = readDateTime("Enter New Arrival DateTime (DD-MM-YYYY HH:mm): ");
 
             trainRun.setJourneyDate(journeyDate);
             trainRun.setDepartureDatetime(departureDatetime);
@@ -170,6 +234,7 @@ public class TrainScheduleManagementMenu {
     private void addRouteStops() {
         try {
             viewTrainRuns();
+
             Long trainRunId = readPositiveLong("Enter Train Run ID: ");
             TrainRun trainRun = findTrainRun(trainRunId);
 
@@ -183,29 +248,7 @@ public class TrainScheduleManagementMenu {
                 return;
             }
 
-            viewStations();
-
-            int stopCount = readPositiveInt("Enter Total Number of Route Stops: ");
-            List<TrainStop> stops = new ArrayList<>();
-
-            for (int i=1;i<=stopCount;i++) {
-                inputRenderer.printMsg("Enter details for Stop " + i);
-
-                Long stationId = selectActiveStation("Enter Station ID: ");
-                if (stationId == null) {
-                    return;
-                }
-
-                LocalTime arrivalTime = readOptionalTime("Enter Arrival Time (HH:mm), leave blank if unavailable: ");
-                LocalTime departureTime = readOptionalTime("Enter Departure Time (HH:mm), leave blank if unavailable: ");
-                int dayOffset = readNonNegativeInt("Enter Day Offset: ");
-
-                TrainStop stop = new TrainStop(null,trainRunId,stationId,i,arrivalTime,departureTime,dayOffset);
-                stops.add(stop);
-            }
-
-            trainRunService.addRouteStops(trainRunId, stops);
-            inputRenderer.printMsg("Route stops added successfully.");
+            configureRouteStops(trainRunId, trainRun);
         }
         catch (RuntimeException e) {
             inputRenderer.printMsg(e.getMessage());
@@ -269,6 +312,77 @@ public class TrainScheduleManagementMenu {
         inputRenderer.printMsg(CLIDesign.BOTTOM);
     }
 
+    private Long selectActiveTrain() {
+        viewTrains();
+
+        while (true) {
+            Long trainId = readPositiveLong("Enter Train ID: ");
+            try {
+                Train train = trainService.getTrainById(trainId);
+
+                if (train.getStatus() != TrainStatus.ACTIVE) {
+                    inputRenderer.printMsg("This train is inactive. Select an active train.");
+                    continue;
+                }
+                return trainId;
+            }
+            catch (IllegalArgumentException e) {
+                inputRenderer.printMsg("Train not found. Enter a valid Train ID.");
+            }
+        }
+    }
+
+    private LocalDate readJourneyDate() {
+        while (true) {
+            try {
+                LocalDate date = LocalDate.parse(
+                        inputRenderer.readRequiredText("Enter Journey Date (DD-MM-YYYY): "),
+                        DateFormats.DATE);
+
+                if (date.isBefore(LocalDate.now())) {
+                    inputRenderer.printMsg("Journey date cannot be in the past.");
+                    continue;
+                }
+
+                return date;
+            }
+            catch (DateTimeParseException e) {
+                inputRenderer.printMsg("Invalid date. Use DD-MM-YYYY.");
+            }
+        }
+    }
+
+    private LocalDateTime readDepartureDateTime(LocalDate journeyDate) {
+        while (true) {
+            LocalDateTime departure = readDateTime("Enter Departure DateTime (DD-MM-YYYY HH:mm): ");
+
+            if (!departure.toLocalDate().equals(journeyDate)) {
+                inputRenderer.printMsg("Departure date must match the journey date.");
+                continue;
+            }
+
+            if (!departure.isAfter(LocalDateTime.now())) {
+                inputRenderer.printMsg("Departure time must be in the future.");
+                continue;
+            }
+
+            return departure;
+        }
+    }
+
+    private LocalDateTime readArrivalDateTime(LocalDateTime departureDatetime) {
+        while (true) {
+            LocalDateTime arrival = readDateTime("Enter Arrival DateTime (DD-MM-YYYY HH:mm): ");
+
+            if (!arrival.isAfter(departureDatetime)) {
+                inputRenderer.printMsg("Arrival must be after departure.");
+                continue;
+            }
+
+            return arrival;
+        }
+    }
+
     private void viewStations() {
         List<Station> stations = stationService.getAllStations();
 
@@ -299,7 +413,7 @@ public class TrainScheduleManagementMenu {
             Station station = stationService.getStationById(stationId);
 
             if (station == null) {
-                inputRenderer.printMsg("Station not found. Try again.");
+                inputRenderer.printMsg("Station not found. Enter a valid Station ID.");
                 continue;
             }
 
@@ -379,10 +493,10 @@ public class TrainScheduleManagementMenu {
     private LocalDate readDate(String message) {
         while (true) {
             try {
-                return LocalDate.parse(inputRenderer.readRequiredText(message));
+                return LocalDate.parse(inputRenderer.readRequiredText(message), DateFormats.DATE);
             }
             catch (DateTimeParseException e) {
-                inputRenderer.printMsg("Invalid date. Use yyyy-MM-dd.");
+                inputRenderer.printMsg("Invalid date. Use DD-MM-YYYY.");
             }
         }
     }
@@ -390,10 +504,10 @@ public class TrainScheduleManagementMenu {
     private LocalDateTime readDateTime(String message) {
         while (true) {
             try {
-                return LocalDateTime.parse(inputRenderer.readRequiredText(message).replace(" ", "T"));
+                return LocalDateTime.parse(inputRenderer.readRequiredText(message),DateFormats.DATE_TIME);
             }
             catch (DateTimeParseException e) {
-                inputRenderer.printMsg("Invalid date and time. Use yyyy-MM-dd HH:mm.");
+                inputRenderer.printMsg("Invalid date and time. Use DD-MM-YYYY HH:mm.");
             }
         }
     }

@@ -131,7 +131,7 @@ public class TrainService {
     public Long createTrain(Train train) {
         sessionManager.requireAdmin();
         if (train == null) throw new IllegalArgumentException("Train cannot be null");
-        if (train.getTrainNumber() == null || train.getTrainNumber().isBlank()) throw new IllegalArgumentException("Train number is required");
+        validateTrainNumber(train.getTrainNumber());
         if (train.getTrainName() == null || train.getTrainName().isBlank()) throw new IllegalArgumentException("Train name is required");
 
         train.setTrainNumber(train.getTrainNumber().trim());
@@ -153,7 +153,7 @@ public class TrainService {
     public boolean updateTrain(Train train) {
         sessionManager.requireAdmin();
         if (train == null || train.getId() == null || train.getId() <= 0) throw new IllegalArgumentException("Invalid train");
-        if (train.getTrainNumber() == null || train.getTrainNumber().isBlank()) throw new IllegalArgumentException("Train number is required");
+        validateTrainNumber(train.getTrainNumber());
         if (train.getTrainName() == null || train.getTrainName().isBlank()) throw new IllegalArgumentException("Train name is required");
 
         train.setTrainNumber(train.getTrainNumber().trim());
@@ -209,6 +209,12 @@ public class TrainService {
         catch (SQLException e) {
             logger.error("Failed to update train status for {}", trainId, e);
             throw new RuntimeException("Unable to update train status", e);
+        }
+    }
+
+    private void validateTrainNumber(String trainNumber) {
+        if (trainNumber == null || !trainNumber.trim().matches("\\d{5}")) {
+            throw new IllegalArgumentException("Train number must contain exactly 5 digits.");
         }
     }
 }

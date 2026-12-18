@@ -57,7 +57,7 @@ public class TrainManagementMenu {
         inputRenderer.printMsg(CLIDesign.heading("CREATE TRAIN"));
         inputRenderer.printMsg(CLIDesign.DIVIDER);
 
-        String number = inputRenderer.readRequiredText("Enter Train Number: ");
+        String number = readTrainNumber("Enter Train Number: ");
         String name = inputRenderer.readRequiredText("Enter Train Name: ");
 
         TrainType type = selectTrainType();
@@ -99,7 +99,7 @@ public class TrainManagementMenu {
         Long trainId = readPositiveLong("Enter Train ID: ");
         Train train = trainService.getTrainById(trainId);
 
-        String number = inputRenderer.readRequiredText("Enter New Train Number: ");
+        String number = readTrainNumber("Enter New Train Number: ");
         String name = inputRenderer.readRequiredText("Enter New Train Name: ");
 
         TrainType type = selectTrainType();
@@ -146,17 +146,23 @@ public class TrainManagementMenu {
         while (true) {
             try {
                 long value = Long.parseLong(inputRenderer.readRequiredText(message));
-
                 if (value <= 0) {
                     inputRenderer.printMsg("Value must be greater than zero.");
                     continue;
                 }
-
                 return value;
             }
             catch (NumberFormatException e) {
                 inputRenderer.printMsg("Invalid input. Enter a valid number.");
             }
+        }
+    }
+
+    private String readTrainNumber(String message) {
+        while (true) {
+            String trainNumber = inputRenderer.readRequiredText(message).trim();
+            if (trainNumber.matches("\\d{5}")) return trainNumber;
+            inputRenderer.printMsg("Invalid train number. Enter exactly 5 digits.");
         }
     }
 }

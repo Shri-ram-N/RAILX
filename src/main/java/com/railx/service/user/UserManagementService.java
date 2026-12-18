@@ -83,4 +83,26 @@ public class UserManagementService {
             }
         }
     }
+
+    public List<User> getBlockedUsers() throws SQLException {
+        sessionManager.requireAdmin();
+
+        try (Connection connection = transactionManager.begin()) {
+            try {
+                List<User> users = userDAO.findUsersByStatusAndRole(connection, UserStatus.BLOCKED, UserRole.PASSENGER);
+                transactionManager.commit(connection);
+                return users;
+            }
+            catch (SQLException | RuntimeException e) {
+                try {
+                    transactionManager.rollback(connection);
+                }
+                catch (SQLException e1) {
+                    e.addSuppressed(e1);
+                }
+
+                throw e;
+            }
+        }
+    }
 }

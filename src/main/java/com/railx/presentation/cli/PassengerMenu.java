@@ -5,7 +5,6 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
-import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,9 +35,10 @@ import com.railx.service.passenger.PassengerProfileService;
 import com.railx.service.payment.PaymentService;
 import com.railx.service.station.StationService;
 import com.railx.service.train.TrainService;
+import com.railx.util.DashboardUtils;
+import com.railx.util.DateFormats;
 
 public class PassengerMenu {
-    private static final DateTimeFormatter DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
     private final MenuRenderer menuRenderer;
     private final InputRenderer inputRenderer;
     private final AuthService authService;
@@ -69,11 +69,13 @@ public class PassengerMenu {
                 new MenuOption("book", "Book Ticket"),
                 new MenuOption("profiles", "Passenger Profiles"),
                 new MenuOption("bookings", "My Bookings"),
+                new MenuOption("pnr", "Search Booking by PNR"),
                 new MenuOption("cancel", "Cancel Booking"),
                 new MenuOption("logout", "Logout")
         );
 
         while (running) {
+            displayPassengerDashboard();
             String selected = menuRenderer.showMenu("passengerMenu", "PASSENGER DASHBOARD", options);
 
             if (selected == null) break;
@@ -83,6 +85,7 @@ public class PassengerMenu {
                 case "book" -> bookTicket();
                 case "profiles" -> managePassengerProfiles();
                 case "bookings" -> showMyBookings();
+                case "pnr" -> searchBookingByPnr();
                 case "cancel" -> showMyBookings();
                 case "logout" -> {
                     authService.logout();
@@ -176,13 +179,11 @@ public class PassengerMenu {
             String value = inputRenderer.readRequiredText("Journey date (DD-MM-YYYY)");
 
             try {
-                LocalDate date = LocalDate.parse(value, DateTimeFormatter.ofPattern("dd-MM-yyyy"));
-
+                LocalDate date = LocalDate.parse(value, DateFormats.DATE);
                 if (date.isBefore(LocalDate.now())) {
                     inputRenderer.printMsg("Journey date cannot be in the past.");
                     continue;
                 }
-
                 return date;
 
             } 
@@ -247,6 +248,28 @@ public class PassengerMenu {
         } 
         catch (RuntimeException e) {
             inputRenderer.printMsg("Unable to retrieve train route: " + e.getMessage());
+        }
+    }
+
+    private void searchBookingByPnr() throws IOException {
+        try {
+            inputRenderer.startNewLine();
+            printHeader("RAILX | SEARCH BOOKING BY PNR");
+
+            String pnr = inputRenderer.readRequiredText("Enter PNR").trim().toUpperCase();
+
+            Booking booking = bookingService.getBookingByPnr(pnr);
+
+            if (booking == null) {
+                inputRenderer.printMsg("No booking found for the provided PNR.");
+                return;
+            }
+
+            inputRenderer.printMsg("Booking found successfully.");
+            viewBookingDetails(booking);
+        }
+        catch (RuntimeException e) {
+            inputRenderer.printMsg("Unable to search booking: " + e.getMessage());
         }
     }
 
@@ -322,7 +345,7 @@ public class PassengerMenu {
             inputRenderer.printMsg("Train       : " + selectedTrain.getTrainNumber() + " - " + selectedTrain.getTrainName());
             inputRenderer.printMsg("From        : " + sourceStop.getStationName() + " (" + sourceStop.getStationCode() + ")");
             inputRenderer.printMsg("To          : " + destinationStop.getStationName() + " (" + destinationStop.getStationCode() + ")");
-            inputRenderer.printMsg("Journey Date: " + journeyDate.format(DateTimeFormatter.ofPattern("dd-MM-yyyy")));
+            inputRenderer.printMsg("Journey Date: " + journeyDate.format(DateFormats.DATE));
             inputRenderer.printMsg(CLIDesign.DIVIDER);
 
             List<TravelClass> availableClasses = trainService.getAvailableClasses(selectedTrain.getTrainRunId());
@@ -366,7 +389,7 @@ public class PassengerMenu {
             processBookingPayment(booking);
         } 
         catch (RuntimeException e) {
-            inputRenderer.printMsg("Booking process failed: " + e.getMessage());
+            inputRenderer.printMsg("Booking process failed");
         }
     }
 
@@ -423,10 +446,16 @@ public class PassengerMenu {
                 if (payment.getPaymentStatus() == PaymentStatus.SUCCESS) {
                     inputRenderer.startNewLine();
                     printHeader("RAILX | PAYMENT SUCCESSFUL");
-                    inputRenderer.printMsg("Booking ID    : " + booking.getBookingId());
-                    inputRenderer.printMsg("PNR           : " + booking.getPnr());
-                    inputRenderer.printMsg("Payment Status: SUCCESS");
+                    inputRenderer.printMsg("PNR             : " + booking.getPnr());
+                    inputRenderer.printMsg("Booking Status  : CONFIRMED");
+                    inputRenderer.printMsg("Payment Status  : SUCCESS");
+                    inputRenderer.printMsg(CLIDesign.DIVIDER);
+                    inputRenderer.printMsg("PAYMENT SUMMARY");
+                    inputRenderer.printMsg("Passengers      : " + booking.getPassengerDetails().size());
+                    inputRenderer.printMsg("Total Fare      : ₹" + booking.getTotalFare());
+                    inputRenderer.printMsg(CLIDesign.DIVIDER);
                     inputRenderer.printMsg("Your booking is confirmed.");
+                    inputRenderer.printMsg("Have a pleasant journey!");
                     inputRenderer.printMsg(CLIDesign.BOTTOM);
                     return;
                 }
@@ -643,7 +672,7 @@ public class PassengerMenu {
                 inputRenderer.printMsg(CLIDesign.DIVIDER);
                 inputRenderer.printMsg("Profile ID   : " + profile.getPassengerProfileId());
                 inputRenderer.printMsg("Name         : " + profile.getFullName());
-                inputRenderer.printMsg("Date of Birth: " + profile.getDateOfBirth().format(DateTimeFormatter.ofPattern("dd-MM-yyyy")));
+                inputRenderer.printMsg("Date of Birth: " + profile.getDateOfBirth().format(DateFormats.DATE));
                 inputRenderer.printMsg("Gender       : " + profile.getGender());
                 inputRenderer.printMsg("Phone        : " + profile.getPhone());
             }
@@ -807,7 +836,7 @@ public class PassengerMenu {
             inputRenderer.printMsg("Train         : " + booking.getTrainName());
             inputRenderer.printMsg("From          : " + booking.getSourceStation());
             inputRenderer.printMsg("To            : " + booking.getDestinationStation());
-            inputRenderer.printMsg("Journey Date  : " + booking.getJourneyDate());
+            inputRenderer.printMsg("Journey Date  : " + booking.getJourneyDate().format(DateFormats.DATE));
             inputRenderer.printMsg("Travel Class  : " + booking.getTravelClass());
             inputRenderer.printMsg("Total Fare    : ₹" + booking.getTotalFare());
             inputRenderer.printMsg("Booking Status: " + booking.getBookingStatus());
@@ -851,7 +880,7 @@ public class PassengerMenu {
             if (booking.getPaymentStatus() != PaymentStatus.PENDING && booking.getBookingStatus() != BookingStatus.CANCELLED && booking.getBookingStatus() != BookingStatus.EXPIRED) {
                 List<MenuOption> options = List.of(
                         new MenuOption("cancel", "Cancel a Passenger"),
-                        new MenuOption("back", "Back to My Bookings")
+                        new MenuOption("back", "Back")
                 );
 
                 String choice = menuRenderer.showMenu("bookingActions", "BOOKING ACTIONS", options);
@@ -922,12 +951,89 @@ public class PassengerMenu {
         }
     }
 
+    private void displayPassengerDashboard() {
+        try {
+            List<Booking> bookings = bookingService.getMyBookings();
+
+            int confirmed = 0;
+            int pendingPayments = 0;
+            int upcoming = 0;
+
+            LocalDateTime now = DashboardUtils.now();
+            TrainSearchResponseDTO nextJourney = null;
+
+            for (Booking booking : bookings) {
+                if (booking.getBookingStatus() == BookingStatus.CONFIRMED) confirmed++;
+                if (booking.getPaymentStatus() == PaymentStatus.PENDING) pendingPayments++;
+
+                if (booking.getBookingStatus() != BookingStatus.CONFIRMED && booking.getBookingStatus() != BookingStatus.PARTIALLY_CANCELLED) continue;
+
+                TrainSearchResponseDTO journey = trainService.getTrainRunDetails(booking.getTrainRunId());
+
+                if (journey == null || journey.getDepartureDatetime() == null || !journey.getDepartureDatetime().isAfter(now)) continue;
+                upcoming++;
+
+                if (nextJourney == null || journey.getDepartureDatetime().isBefore(nextJourney.getDepartureDatetime())) nextJourney = journey;
+            }
+
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg(CLIDesign.TOP);
+            inputRenderer.printMsg(CLIDesign.heading("RAILX | MY DASHBOARD"));
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+
+            inputRenderer.printMsg(DashboardUtils.getCurrentDate()+ "                                      " + DashboardUtils.getCurrentTime() + " IST");
+
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+            inputRenderer.printMsg("  WELCOME BACK | YOUR TRAVEL AT A GLANCE");
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg("  +----------------------+  +----------------------+");
+            inputRenderer.printMsg("  |    TOTAL BOOKINGS    |  |  CONFIRMED BOOKINGS  |");
+            inputRenderer.printMsg(String.format("  |         %-12d |  |         %-12d |", bookings.size(), confirmed));
+            inputRenderer.printMsg("  +----------------------+  +----------------------+");
+
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg("  +----------------------+  +----------------------+");
+            inputRenderer.printMsg("  |   UPCOMING JOURNEYS  |  |   PENDING PAYMENTS   |");
+            inputRenderer.printMsg(String.format("  |         %-12d |  |         %-12d |", upcoming, pendingPayments));
+            inputRenderer.printMsg("  +----------------------+  +----------------------+");
+
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+            inputRenderer.printMsg("  YOUR NEXT JOURNEY");
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+
+            if (nextJourney == null) {
+                inputRenderer.printMsg("  No upcoming confirmed journeys.");
+                inputRenderer.printMsg("  Search trains and plan your next trip!");
+            } 
+            else {
+                inputRenderer.printMsg("  " + nextJourney.getTrainNumber() + " | " + nextJourney.getTrainName());
+                inputRenderer.printMsg("");
+                inputRenderer.printMsg("  " + nextJourney.getSourceStationName()+ "  --------------------->  " + nextJourney.getDestinationStationName());
+                inputRenderer.printMsg("");
+                inputRenderer.printMsg("  JOURNEY DATE : " + nextJourney.getJourneyDate().format(DateFormats.DATE));
+                inputRenderer.printMsg("  DEPARTURE    : " + formatDateTime(nextJourney.getDepartureDatetime()));
+            }
+
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+            inputRenderer.printMsg("  Thank you for choosing RAILX. Have a pleasant journey!");
+            inputRenderer.printMsg(CLIDesign.BOTTOM);
+            inputRenderer.printMsg("");
+
+        } 
+        catch (RuntimeException e) {
+            inputRenderer.printMsg("Unable to load passenger dashboard: " + e.getMessage());
+        }
+    }
+
     private LocalDate readDateOfBirth() {
         while (true) {
             String value = inputRenderer.readRequiredText("Date of birth (DD-MM-YYYY)");
 
             try {
-                LocalDate dob = LocalDate.parse(value, DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+                LocalDate dob = LocalDate.parse(value, DateFormats.DATE);
                 if (dob.isAfter(LocalDate.now())) {
                     inputRenderer.printMsg("Date of birth cannot be in the future.");
                     continue;
@@ -943,7 +1049,7 @@ public class PassengerMenu {
 
     private String formatDateTime(LocalDateTime dateTime) {
         if (dateTime == null) return "N/A";
-        return dateTime.format(DATE_TIME_FORMAT);
+        return dateTime.format(DateFormats.DATE_TIME);
     }
 
     private void printHeader(String title) {

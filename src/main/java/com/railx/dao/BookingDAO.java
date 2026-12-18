@@ -24,4 +24,8 @@ public interface BookingDAO {
     List<Booking> findBookingsByUserId(Connection connection, Long userId) throws SQLException;
 
     List<Booking> findAllBookings(Connection connection) throws SQLException;
+
+    List<Booking> findBookingsByTrainId(Connection connection, Long trainId) throws SQLException;
+
+    Booking findBookingByPnrAndUserId(Connection connection, String pnr, Long userId) throws SQLException;
 }

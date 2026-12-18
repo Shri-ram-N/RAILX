@@ -88,12 +88,19 @@ public class StationManagementMenu {
         inputRenderer.printMsg(CLIDesign.DIVIDER);
         inputRenderer.printMsg(CLIDesign.BOTTOM);
     }
-
+  
     private void updateStation() throws IOException {
         viewStations();
 
         Long stationId = readPositiveLong("Enter Station ID: ");
         Station station = stationService.getStationById(stationId);
+
+        if (station == null) {
+            inputRenderer.printMsg("Station not found. Please enter a valid Station ID.");
+            return;
+        }
+
+        inputRenderer.printMsg("Updating Station: " + station.getStationName());
 
         String code = inputRenderer.readRequiredText("Enter New Station Code: ").trim().toUpperCase();
         String name = inputRenderer.readRequiredText("Enter New Station Name: ").trim();

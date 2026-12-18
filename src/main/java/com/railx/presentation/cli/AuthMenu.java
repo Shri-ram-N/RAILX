@@ -10,14 +10,19 @@ import com.railx.dto.RegisterRequestDTO;
 import com.railx.model.enums.Gender;
 import com.railx.presentation.cli.MenuRenderer.MenuOption;
 import com.railx.service.auth.AuthService;
+import com.railx.service.auth.PasswordResetService;
+import com.railx.util.DateFormats;
 
 public class AuthMenu {
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
     private final MenuRenderer menuRenderer;
     private final InputRenderer inputRenderer;
 
-    public AuthMenu(AuthService authService, MenuRenderer menuRenderer, InputRenderer inputRenderer) {
+
+    public AuthMenu(AuthService authService,PasswordResetService passwordResetService, MenuRenderer menuRenderer, InputRenderer inputRenderer) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
         this.menuRenderer = menuRenderer;
         this.inputRenderer = inputRenderer;
     }
@@ -76,12 +81,66 @@ public class AuthMenu {
         }
     }
 
+    public void showForgotPassword() {
+        try {
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg(CLIDesign.TOP);
+            inputRenderer.printMsg(CLIDesign.heading("FORGOT PASSWORD"));
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+            inputRenderer.printMsg("");
+
+            String email = inputRenderer.readEmail();
+
+            passwordResetService.requestPasswordReset(email);
+
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg("If the account exists and is eligible, an OTP will be sent to its registered email.");
+            inputRenderer.printMsg("");
+
+            String otp = inputRenderer.readRequiredText("Enter 6-digit OTP");
+
+            boolean verified = passwordResetService.verifyOtp(email, otp);
+
+            if (!verified) {
+                inputRenderer.printMsg("");
+                inputRenderer.printMsg("Invalid or expired OTP. Please restart the password reset process.");
+                inputRenderer.printMsg("");
+                return;
+            }
+
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg("OTP verified successfully!");
+            inputRenderer.printMsg("");
+
+            String password = inputRenderer.readRegistrationPassword("New password");
+            String confirmPassword = inputRenderer.readRequiredPassword("Confirm new password");
+
+            if (!password.equals(confirmPassword)) {
+                inputRenderer.printMsg("Passwords do not match. Please restart the password reset process.");
+                return;
+            }
+
+            passwordResetService.resetPassword(email, password);
+
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg("Password reset successfully!");
+            inputRenderer.printMsg("You can now log in using your new password.");
+            inputRenderer.printMsg("");
+
+        } 
+        catch (RuntimeException e) {
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg("Password reset failed: " + e.getMessage());
+            inputRenderer.printMsg("");
+        }
+    }
+
     private LocalDate readDateOfBirth() {
         while (true) {
-            String value = inputRenderer.readRequiredText("Date of birth (YYYY-MM-DD)");
+            String value = inputRenderer.readRequiredText("Date of birth (DD-MM-YYYY)");
 
             try {
-                LocalDate dob = LocalDate.parse(value);
+                LocalDate dob = LocalDate.parse(value, DateFormats.DATE);
 
                 if (dob.isAfter(LocalDate.now())) {
                     inputRenderer.printMsg("Date of birth cannot be in the future.");
@@ -89,10 +148,9 @@ public class AuthMenu {
                 }
 
                 return dob;
-
-            } 
+            }
             catch (DateTimeParseException e) {
-                inputRenderer.printMsg("Invalid date. Use YYYY-MM-DD format.");
+                inputRenderer.printMsg("Invalid date. Use DD-MM-YYYY format.");
             }
         }
     }

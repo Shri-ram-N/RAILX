@@ -59,6 +59,12 @@ public class CoachBerthManagementMenu {
             inputRenderer.printMsg(CLIDesign.DIVIDER);
 
             Long trainId = selectTrain();
+            if (trainId == null) {
+                inputRenderer.printMsg("No train selected.");
+                return;
+            }
+
+            displayExistingCoaches(trainId);
             String coachNumber = inputRenderer.readRequiredText("Enter Coach Number: ").trim().toUpperCase();
 
             List<MenuOption> classOptions = List.of(
@@ -87,6 +93,28 @@ public class CoachBerthManagementMenu {
         catch (RuntimeException e) {
             inputRenderer.printMsg("Failed to add coach: " + e.getMessage());
         }
+    }
+
+    private void displayExistingCoaches(Long trainId) {
+        List<Coach> coaches = coachBerthManagementService.getCoachesByTrainId(trainId);
+
+        inputRenderer.printMsg(CLIDesign.DIVIDER);
+        inputRenderer.printMsg("EXISTING COACHES");
+        inputRenderer.printMsg(CLIDesign.DIVIDER);
+
+        if (coaches.isEmpty()) {
+            inputRenderer.printMsg("No coaches found for this train.");
+            return;
+        }
+
+        inputRenderer.printMsg(String.format("%-8s %-18s %-20s", "ID", "COACH NUMBER", "CLASS"));
+        inputRenderer.printMsg(CLIDesign.DIVIDER);
+
+        for (Coach coach : coaches) {
+            inputRenderer.printMsg(String.format("%-8d %-18s %-20s", coach.getId(), coach.getCoachNumber(), coach.getClassType()));
+        }
+
+        inputRenderer.printMsg(CLIDesign.DIVIDER);
     }
 
     private void addBerths() {

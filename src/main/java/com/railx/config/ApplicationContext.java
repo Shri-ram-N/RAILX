@@ -6,6 +6,7 @@ import com.railx.dao.BookingDAO;
 import com.railx.dao.BookingPassengerDAO;
 import com.railx.dao.CoachDAO;
 import com.railx.dao.PassengerDAO;
+import com.railx.dao.PasswordResetDAO;
 import com.railx.dao.PaymentDAO;
 import com.railx.dao.SeatAllocationDAO;
 import com.railx.dao.StationDAO;
@@ -18,6 +19,7 @@ import com.railx.dao.impl.MySQLBookingDAO;
 import com.railx.dao.impl.MySQLBookingPassengerDAO;
 import com.railx.dao.impl.MySQLCoachDAO;
 import com.railx.dao.impl.MySQLPassengerDAO;
+import com.railx.dao.impl.MySQLPasswordResetDAO;
 import com.railx.dao.impl.MySQLPaymentDAO;
 import com.railx.dao.impl.MySQLSeatAllocationDAO;
 import com.railx.dao.impl.MySQLStationDAO;
@@ -30,12 +32,15 @@ import com.railx.database.TransactionManager;
 import com.railx.presentation.cli.CLIApplication;
 import com.railx.scheduler.BookingExpiryScheduler;
 import com.railx.security.Argon2PasswordHasher;
+import com.railx.security.PasswordHasher;
 import com.railx.service.auth.AuthService;
+import com.railx.service.auth.PasswordResetService;
 import com.railx.service.auth.SessionManager;
 import com.railx.service.booking.BookingExpiryService;
 import com.railx.service.booking.BookingService;
 import com.railx.service.cancellation.CancellationService;
 import com.railx.service.coach.CoachBerthManagementService;
+import com.railx.service.email.EmailService;
 import com.railx.service.fare.FareService;
 import com.railx.service.fare.strategy.FareStrategy;
 import com.railx.service.fare.strategy.PeakFareStrategy;
@@ -48,6 +53,8 @@ import com.railx.service.station.StationService;
 import com.railx.service.train.TrainRunService;
 import com.railx.service.train.TrainService;
 import com.railx.service.user.UserManagementService;
+
+import io.github.cdimascio.dotenv.Dotenv;
 
 public class ApplicationContext {
     private final DatabaseConnectionManager connectionManager;
@@ -67,6 +74,7 @@ public class ApplicationContext {
     private final BerthDAO berthDAO;
 
     private final AuthService authService;
+    private final EmailService emailService;
     private final TrainService trainService;
     private final StationService stationService;
     private final TrainRunService trainRunService;
@@ -80,6 +88,9 @@ public class ApplicationContext {
     private final PassengerProfileService passengerProfileService;
     private final ApplicationSetupDAO applicationSetupDAO;
     private final UserManagementService userManagementService;
+    private final PasswordResetDAO passwordResetDAO;
+    private final PasswordHasher passwordHasher;
+    private final PasswordResetService passwordResetService;
 
     public ApplicationContext() {
         connectionManager = new DatabaseConnectionManager();
@@ -97,6 +108,19 @@ public class ApplicationContext {
         seatAllocationDAO = new MySQLSeatAllocationDAO();
         coachDAO = new MySQLCoachDAO();
         berthDAO = new MySQLBerthDAO();
+        passwordResetDAO = new MySQLPasswordResetDAO();
+        passwordHasher = new Argon2PasswordHasher();
+
+        Dotenv dotenv = Dotenv.configure().directory(".").filename(".env").load();
+
+        String smtpHost = dotenv.get("SMTP_HOST");
+        String smtpPort = dotenv.get("SMTP_PORT");
+        String smtpUsername = dotenv.get("SMTP_USERNAME");
+        String smtpPassword = dotenv.get("SMTP_PASSWORD");
+        String smtpFrom = dotenv.get("SMTP_FROM");
+
+        if (smtpHost == null || smtpHost.isBlank() || smtpPort == null || smtpPort.isBlank()|| smtpUsername == null || smtpUsername.isBlank()|| smtpPassword == null || smtpPassword.isBlank()|| smtpFrom == null || smtpFrom.isBlank()) throw new IllegalStateException("SMTP configuration is incomplete in .env");
+        emailService = new EmailService(smtpHost, Integer.parseInt(smtpPort), smtpUsername, smtpPassword, smtpFrom);
 
         FareStrategy standardFareStrategy = new StandardFareStrategy();
         FareStrategy peakFareStrategy = new PeakFareStrategy(standardFareStrategy);
@@ -104,7 +128,7 @@ public class ApplicationContext {
 
         reservationPromotionService = new ReservationPromotionService(bookingPassengerDAO, seatAllocationDAO);
 
-        authService = new AuthService(userDAO, passengerDAO, new Argon2PasswordHasher(), sessionManager, transactionManager,applicationSetupDAO);
+        authService = new AuthService(userDAO, passengerDAO, passwordHasher, sessionManager, transactionManager, applicationSetupDAO);
         trainService = new TrainService(connectionManager, trainDAO, sessionManager);
         stationService = new StationService(connectionManager, stationDAO, sessionManager);
         trainRunService = new TrainRunService(connectionManager, transactionManager, trainRunDAO, sessionManager);
@@ -115,6 +139,7 @@ public class ApplicationContext {
         bookingExpiryService = new BookingExpiryService(transactionManager, bookingDAO, bookingPassengerDAO, seatAllocationDAO, reservationPromotionService);
         passengerProfileService = new PassengerProfileService(passengerDAO, transactionManager, sessionManager);
         userManagementService = new UserManagementService(userDAO, transactionManager, sessionManager);
+        passwordResetService = new PasswordResetService(userDAO, passwordResetDAO, passwordHasher, emailService, transactionManager);
     }
 
     public void start() {
@@ -191,5 +216,13 @@ public class ApplicationContext {
 
     public UserManagementService getUserManagementService() {
         return userManagementService;
+    }
+
+    public EmailService getEmailService() {
+        return emailService;
+    }
+
+    public PasswordResetService getPasswordResetService() {
+        return passwordResetService;
     }
 }
