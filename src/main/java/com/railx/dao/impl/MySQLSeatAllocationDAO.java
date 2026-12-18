@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import com.railx.dao.SeatAllocationDAO;
+import com.railx.dto.SeatAllocationResponseDTO;
 import com.railx.model.Berth;
 import com.railx.model.SeatAllocation;
 import com.railx.model.enums.AllocationStatus;
@@ -75,6 +76,15 @@ public class MySQLSeatAllocationDAO implements SeatAllocationDAO{
     private static final String UPDATE_ALLOCATION = "update seat_allocations set berth_id = ?, allocation_type = ?, rac_position = ? where id = ? and status = 'ACTIVE'";
 
     private static final String CANCEL_ACTIVE_ALLOCATIONS_FOR_BOOKING = "update seat_allocations sa join booking_passengers bp on bp.id = sa.booking_passenger_id set sa.status = 'CANCELLED' where bp.booking_id = ? and sa.status = 'ACTIVE'";
+
+    private static final String FIND_ACTIVE_ALLOCATION_DETAILS = """
+        select c.coach_number, b.berth_number, sa.allocation_type, sa.rac_position
+        from seat_allocations sa
+        join berths b on b.id = sa.berth_id
+        join coaches c on c.id = b.coach_id
+        where sa.booking_passenger_id = ?
+        and sa.status = 'ACTIVE'
+        """;
 
     @Override
     public List<Berth> findAvailableConfirmedBerths(Connection connection, Long trainRunId, TravelClass travelClass, int sourceSequence, int destinationSequence) throws SQLException {
@@ -291,6 +301,35 @@ public class MySQLSeatAllocationDAO implements SeatAllocationDAO{
         try (PreparedStatement ps = connection.prepareStatement(CANCEL_ACTIVE_ALLOCATIONS_FOR_BOOKING)) {
             ps.setLong(1, bookingId);
             return ps.executeUpdate();
+        }
+    }
+
+    @Override
+    public SeatAllocationResponseDTO findActiveAllocationDetails(Connection connection, Long bookingPassengerId) throws SQLException {
+        if (connection == null) throw new IllegalArgumentException("Connection cannot be null");
+        if (bookingPassengerId == null || bookingPassengerId <= 0) throw new IllegalArgumentException("Invalid booking passenger ID");
+
+        try (PreparedStatement ps = connection.prepareStatement(FIND_ACTIVE_ALLOCATION_DETAILS)) {
+
+            ps.setLong(1, bookingPassengerId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                if (rs.next()) {
+
+                    int racPosition = rs.getInt("rac_position");
+                    Integer position = rs.wasNull() ? null : racPosition;
+
+                    return new SeatAllocationResponseDTO(
+                        rs.getString("coach_number"),
+                        rs.getInt("berth_number"),
+                        AllocationType.valueOf(rs.getString("allocation_type")),
+                        position
+                    );
+                }
+
+                return null;
+            }
         }
     }
 }

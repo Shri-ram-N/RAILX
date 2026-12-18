@@ -3,8 +3,12 @@ package com.railx.presentation.cli;
 import org.jline.terminal.Terminal;
 
 public class StartupScreen {
-
     private final Terminal terminal;
+    private static final String RESET = "\u001B[0m";
+    private static final String CYAN = "\u001B[36m";
+    private static final String BLUE = "\u001B[34m";
+    private static final String YELLOW = "\u001B[33m";
+    private static final String GREEN = "\u001B[32m";
 
     public StartupScreen(Terminal terminal) {
         this.terminal = terminal;
@@ -22,21 +26,19 @@ public class StartupScreen {
     private void printLogo() {
         String logo = """
 
+            ░█████████     ░███    ░██████░██         ░██    ░██
+            ░██     ░██   ░██░██     ░██  ░██          ░██  ░██
+            ░██     ░██  ░██  ░██    ░██  ░██           ░██░██
+            ░█████████  ░█████████   ░██  ░██            ░███
+            ░██   ░██   ░██    ░██   ░██  ░██           ░██░██
+            ░██    ░██  ░██    ░██   ░██  ░██          ░██  ░██
+            ░██     ░██ ░██    ░██ ░██████░██████████ ░██    ░██
 
-            ░█████████     ░███    ░██████░██         ░██    ░██ 
-            ░██     ░██   ░██░██     ░██  ░██          ░██  ░██  
-            ░██     ░██  ░██  ░██    ░██  ░██           ░██░██   
-            ░█████████  ░█████████   ░██  ░██            ░███    
-            ░██   ░██   ░██    ░██   ░██  ░██           ░██░██   
-            ░██    ░██  ░██    ░██   ░██  ░██          ░██  ░██  
-            ░██     ░██ ░██    ░██ ░██████░██████████ ░██    ░██ 
-                                                     
-                                                     
-            RAILWAY RESERVATION SYSTEM
         """;
 
-        terminal.writer().println(logo);
-        terminal.writer().println(CLIDesign.DIVIDER);
+        terminal.writer().println(CYAN + logo + RESET);
+        terminal.writer().println(YELLOW + "            RAILWAY RESERVATION SYSTEM"+RESET);
+        terminal.writer().println(GREEN + CLIDesign.DIVIDER + RESET);
         terminal.flush();
     }
 

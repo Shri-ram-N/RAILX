@@ -73,16 +73,6 @@ public class StationService {
         }
     }
 
-    public Station getStationByCode(String stationCode) {
-        try (Connection connection = databaseConnectionManager.getConnection()) {
-            return stationDAO.findStationByCode(connection, stationCode);
-        } 
-        catch (SQLException e) {
-            logger.error("Failed to find station by code: {}", stationCode, e);
-            throw new RuntimeException("Unable to find station.", e);
-        }
-    }
-
     public List<Station> getAllStations() {
         try (Connection connection = databaseConnectionManager.getConnection()) {
             return stationDAO.findAllStations(connection);

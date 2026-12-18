@@ -68,19 +68,6 @@ public class MySQLStationDAO implements StationDAO {
     }
 
     @Override
-    public Station findStationByCode(Connection connection, String stationCode) throws SQLException {
-        if (stationCode == null || stationCode.isBlank()) throw new IllegalArgumentException("Station code is required.");
-
-        try (PreparedStatement ps = connection.prepareStatement(FIND_STATION_BY_CODE_SQL)) {
-            ps.setString(1, stationCode.trim().toUpperCase());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return mapStation(rs);
-            }
-        }
-        return null;
-    }
-
-    @Override
     public List<Station> findAllStations(Connection connection) throws SQLException {
         List<Station> stations = new ArrayList<>();
 

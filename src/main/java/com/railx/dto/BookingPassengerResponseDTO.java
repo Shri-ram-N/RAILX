@@ -10,14 +10,20 @@ public class BookingPassengerResponseDTO {
     private final Integer passengerAge;
     private final Gender passengerGender;
     private final BookingPassengerStatus reservationStatus;
+    private final String coachNumber;
+    private final Integer berthNumber;
+    private final Integer racPosition;
 
-    public BookingPassengerResponseDTO(Long bookingPassengerId, Long passengerProfileId, String passengerName, Integer passengerAge, Gender passengerGender, BookingPassengerStatus reservationStatus) {
+    public BookingPassengerResponseDTO(Long bookingPassengerId, Long passengerProfileId, String passengerName, Integer passengerAge, Gender passengerGender, BookingPassengerStatus reservationStatus, String coachNumber, Integer berthNumber, Integer racPosition) {
         this.bookingPassengerId = bookingPassengerId;
         this.passengerProfileId = passengerProfileId;
         this.passengerName = passengerName;
         this.passengerAge = passengerAge;
         this.passengerGender = passengerGender;
         this.reservationStatus = reservationStatus;
+        this.coachNumber = coachNumber;
+        this.berthNumber = berthNumber;
+        this.racPosition = racPosition;
     }
 
     public Long getBookingPassengerId() {
@@ -42,5 +48,17 @@ public class BookingPassengerResponseDTO {
 
     public BookingPassengerStatus getReservationStatus() {
         return reservationStatus;
+    }
+
+    public Integer getBerthNumber() {
+        return berthNumber;
+    }
+
+    public String getCoachNumber() {
+        return coachNumber;
+    }
+
+    public Integer getRacPosition() {
+        return racPosition;
     }
 }

@@ -25,6 +25,7 @@ import com.railx.dto.BookingPassengerResponseDTO;
 import com.railx.dto.BookingRequestDTO;
 import com.railx.dto.BookingResponseDTO;
 import com.railx.dto.PassengerDTO;
+import com.railx.dto.SeatAllocationResponseDTO;
 import com.railx.dto.TrainRouteStopDTO;
 import com.railx.dto.TrainSearchResponseDTO;
 import com.railx.model.Berth;
@@ -180,7 +181,7 @@ public class BookingService {
                 List<BookingPassengerResponseDTO> passengerDetails = new ArrayList<>();
 
                 for (BookingPassenger passenger : insertedPassengers) {
-                    passengerDetails.add(new BookingPassengerResponseDTO(passenger.getId(), passenger.getPassengerProfileId(), passenger.getPassengerName(), passenger.getPassengerAge(), passenger.getPassengerGender(), passenger.getReservationStatus()));
+                    passengerDetails.add(createPassengerResponse(connection, passenger));
                 }
 
                 BookingResponseDTO response = new BookingResponseDTO(bookingId, booking.getPnr(), trainDetails.getTrainName(), trainDetails.getSourceStationName(), trainDetails.getDestinationStationName(), passengerDetails, booking.getTotalFare(), booking.getBookingStatus(), booking.getPaymentStatus(), journeyDate, booking.getTravelClass());
@@ -273,7 +274,7 @@ public class BookingService {
                 List<BookingPassengerResponseDTO> passengerDetails = new ArrayList<>();
 
                 for (BookingPassenger passenger : passengers) {
-                    passengerDetails.add(new BookingPassengerResponseDTO( passenger.getId(),passenger.getPassengerProfileId(),passenger.getPassengerName(),passenger.getPassengerAge(),passenger.getPassengerGender(),passenger.getReservationStatus()));
+                    passengerDetails.add(createPassengerResponse(connection, passenger));
                 }
 
                 BookingResponseDTO response = new BookingResponseDTO(booking.getId(),booking.getPnr(),trainDetails.getTrainName(),sourceStop.getStationName(),destinationStop.getStationName(),passengerDetails, booking.getTotalFare(),booking.getBookingStatus(),booking.getPaymentStatus(),trainDetails.getJourneyDate(),booking.getTravelClass());
@@ -582,5 +583,15 @@ public class BookingService {
             logger.error("Failed to retrieve booking using PNR for user {}", userId, e);
             throw new RuntimeException("Unable to retrieve booking.", e);
         }
+    }
+
+    private BookingPassengerResponseDTO createPassengerResponse(Connection connection, BookingPassenger passenger) throws SQLException {
+        SeatAllocationResponseDTO allocation = seatAllocationDAO.findActiveAllocationDetails(connection, passenger.getId());
+
+        String coachNumber = allocation != null ? allocation.getCoachNumber() : null;
+        Integer berthNumber = allocation != null ? allocation.getBerthNumber() : null;
+        Integer racPosition = allocation != null ? allocation.getRacPosition() : null;
+
+        return new BookingPassengerResponseDTO(passenger.getId(),passenger.getPassengerProfileId(),passenger.getPassengerName(),passenger.getPassengerAge(),passenger.getPassengerGender(),passenger.getReservationStatus(),coachNumber,berthNumber,racPosition);
     }
 }

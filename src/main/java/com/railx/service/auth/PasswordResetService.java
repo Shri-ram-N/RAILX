@@ -110,7 +110,7 @@ public class PasswordResetService {
     }
 
     public boolean verifyOtp(String email, String otp) {
-        if (email == null || email.isBlank() || otp == null || !otp.matches("\\d{6}")) return false;
+        if (email == null || email.isBlank() || otp == null) return false;
 
         try (Connection connection = transactionManager.begin()) {
             try {

@@ -97,20 +97,31 @@ public class AuthMenu {
             inputRenderer.printMsg("If the account exists and is eligible, an OTP will be sent to its registered email.");
             inputRenderer.printMsg("");
 
-            String otp = inputRenderer.readRequiredText("Enter 6-digit OTP");
+            boolean verified = false;
+            int maxAttempts = 5;
 
-            boolean verified = passwordResetService.verifyOtp(email, otp);
+            for (int attempt=1;attempt<=maxAttempts;attempt++) {
+                String otp = inputRenderer.readRequiredText("Enter 6-digit OTP");
+                verified = passwordResetService.verifyOtp(email, otp);
 
-            if (!verified) {
-                inputRenderer.printMsg("");
-                inputRenderer.printMsg("Invalid or expired OTP. Please restart the password reset process.");
-                inputRenderer.printMsg("");
-                return;
+                if (verified) {
+                    inputRenderer.printMsg("OTP verified successfully!");
+                    break;
+                }
+
+                int remainingAttempts = maxAttempts - attempt;
+
+                if (remainingAttempts == 0) {
+                    inputRenderer.printMsg("");
+                    inputRenderer.printMsg("Maximum OTP attempts reached. Please restart password reset.");
+                    inputRenderer.printMsg("");
+                }
+                else {
+                    inputRenderer.printMsg("");
+                    inputRenderer.printMsg("Invalid or expired OTP. Attempts remaining: " + remainingAttempts);
+                    inputRenderer.printMsg("");
+                }
             }
-
-            inputRenderer.printMsg("");
-            inputRenderer.printMsg("OTP verified successfully!");
-            inputRenderer.printMsg("");
 
             String password = inputRenderer.readRegistrationPassword("New password");
             String confirmPassword = inputRenderer.readRequiredPassword("Confirm new password");
@@ -130,7 +141,7 @@ public class AuthMenu {
         } 
         catch (RuntimeException e) {
             inputRenderer.printMsg("");
-            inputRenderer.printMsg("Password reset failed: " + e.getMessage());
+            inputRenderer.printMsg("Password reset failed.");
             inputRenderer.printMsg("");
         }
     }

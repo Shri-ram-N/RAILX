@@ -4,7 +4,6 @@ import com.railx.model.enums.AllocationStatus;
 import com.railx.model.enums.AllocationType;
 
 public class SeatAllocation {
-
     private Long id;
     private Long bookingPassengerId;
     private Long trainRunId;

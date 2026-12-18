@@ -113,7 +113,7 @@ public class AdminMenu {
             inputRenderer.printMsg(CLIDesign.TOP);
             inputRenderer.printMsg(CLIDesign.heading("RAILX | ADMIN CONTROL CENTER"));
             inputRenderer.printMsg(CLIDesign.DIVIDER);
-            inputRenderer.printMsg(DashboardUtils.getCurrentDate()+ "                                      " + DashboardUtils.getCurrentTime() + " IST");
+            inputRenderer.printMsg("  "+DashboardUtils.getCurrentDate()+ "                                    " + DashboardUtils.getCurrentTime()+" IST");
             inputRenderer.printMsg(CLIDesign.DIVIDER);
             inputRenderer.printMsg("  SYSTEM OVERVIEW");
             inputRenderer.printMsg(CLIDesign.DIVIDER);

@@ -21,7 +21,7 @@ public class MenuRenderer {
     }
 
     public String showMenu(String name,String message,List<MenuOption> options) throws IOException {
-        ConsolePrompt prompt = new ConsolePrompt(reader,terminal,new ConsolePrompt.UiConfig("> ", "  ", "> ", "  "));
+        ConsolePrompt prompt = new ConsolePrompt(reader,terminal,new ConsolePrompt.UiConfig("➤ ", "  ", "➤ ", "  "));
 
         PromptBuilder builder = prompt.getPromptBuilder();
 

@@ -754,13 +754,13 @@ public class PassengerMenu {
         inputRenderer.printMsg("SELECT PASSENGER PROFILE");
         inputRenderer.printMsg(CLIDesign.DIVIDER);
 
-        for (int i = 0; i < profiles.size(); i++) {
+        for (int i=0;i<profiles.size();i++) {
             PassengerProfile profile = profiles.get(i);
             inputRenderer.printMsg((i + 1) + ". " + profile.getFullName() + " | " + profile.getGender());
         }
 
         while (true) {
-            String choice = inputRenderer.readRequiredText("Enter profile number (0 to cancel)");
+            String choice = inputRenderer.readRequiredText("Enter profile number (Enter to skip)");
 
             try {
                 int option = Integer.parseInt(choice);
@@ -801,7 +801,7 @@ public class PassengerMenu {
             }
 
             inputRenderer.printMsg(CLIDesign.BOTTOM);
-            String choice = inputRenderer.readText("Enter booking number to view details (Enter to go back)").trim();
+            String choice = inputRenderer.readText("Enter booking number to view details (Enter to skip)").trim();
             if (choice.isEmpty()) return;
             int option;
             try {
@@ -853,6 +853,17 @@ public class PassengerMenu {
                 inputRenderer.printMsg("Age        : " + passenger.getPassengerAge());
                 inputRenderer.printMsg("Gender     : " + passenger.getPassengerGender());
                 inputRenderer.printMsg("Reservation: " + passenger.getReservationStatus());
+                if (passenger.getReservationStatus() == BookingPassengerStatus.CONFIRMED) {
+                    inputRenderer.printMsg("Coach      : " + passenger.getCoachNumber());
+                    inputRenderer.printMsg("Berth      : " + passenger.getBerthNumber());
+                } 
+                else if (passenger.getReservationStatus() == BookingPassengerStatus.RAC) {
+                    inputRenderer.printMsg("Coach      : " + passenger.getCoachNumber());
+                    inputRenderer.printMsg("RAC Position: " + passenger.getRacPosition());
+                } 
+                else if (passenger.getReservationStatus() == BookingPassengerStatus.WAITLISTED) {
+                    inputRenderer.printMsg("Allocation : Not assigned yet");
+                }
             }
 
             inputRenderer.printMsg(CLIDesign.BOTTOM);
@@ -981,7 +992,7 @@ public class PassengerMenu {
             inputRenderer.printMsg(CLIDesign.heading("RAILX | MY DASHBOARD"));
             inputRenderer.printMsg(CLIDesign.DIVIDER);
 
-            inputRenderer.printMsg(DashboardUtils.getCurrentDate()+ "                                      " + DashboardUtils.getCurrentTime() + " IST");
+            inputRenderer.printMsg("  "+DashboardUtils.getCurrentDate()+ "                                    " + DashboardUtils.getCurrentTime()+" IST");
 
             inputRenderer.printMsg(CLIDesign.DIVIDER);
             inputRenderer.printMsg("  WELCOME BACK | YOUR TRAVEL AT A GLANCE");
@@ -1014,6 +1025,7 @@ public class PassengerMenu {
                 inputRenderer.printMsg("  " + nextJourney.getSourceStationName()+ "  --------------------->  " + nextJourney.getDestinationStationName());
                 inputRenderer.printMsg("");
                 inputRenderer.printMsg("  JOURNEY DATE : " + nextJourney.getJourneyDate().format(DateFormats.DATE));
+                inputRenderer.printMsg("");
                 inputRenderer.printMsg("  DEPARTURE    : " + formatDateTime(nextJourney.getDepartureDatetime()));
             }
 

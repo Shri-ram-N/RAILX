@@ -14,7 +14,5 @@ public interface StationDAO {
 
     Station findStationById(Connection connection, Long stationId) throws SQLException;
 
-    Station findStationByCode(Connection connection, String stationCode) throws SQLException;
-
     List<Station> findAllStations(Connection connection) throws SQLException;
 }
