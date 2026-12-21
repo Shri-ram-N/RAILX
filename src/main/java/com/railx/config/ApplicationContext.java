@@ -29,6 +29,12 @@ import com.railx.dao.impl.MySQLUserDAO;
 import com.railx.database.DatabaseConnectionManager;
 import com.railx.database.JdbcTransactionManager;
 import com.railx.database.TransactionManager;
+import com.railx.event.ApplicationEventPublisher;
+import com.railx.event.EventExecutor;
+import com.railx.event.booking.BookingCreatedEvent;
+import com.railx.event.listener.EmailNotificationListener;
+import com.railx.event.listener.PaymentNotificationListener;
+import com.railx.event.payment.PaymentProcessedEvent;
 import com.railx.presentation.cli.CLIApplication;
 import com.railx.scheduler.BookingExpiryScheduler;
 import com.railx.security.Argon2PasswordHasher;
@@ -50,6 +56,7 @@ import com.railx.service.payment.MockPaymentGateway;
 import com.railx.service.payment.PaymentService;
 import com.railx.service.reservation.ReservationPromotionService;
 import com.railx.service.station.StationService;
+import com.railx.service.train.ConnectingJourneyService;
 import com.railx.service.train.TrainRunService;
 import com.railx.service.train.TrainService;
 import com.railx.service.user.UserManagementService;
@@ -91,6 +98,9 @@ public class ApplicationContext {
     private final PasswordResetDAO passwordResetDAO;
     private final PasswordHasher passwordHasher;
     private final PasswordResetService passwordResetService;
+    private final EventExecutor eventExecutor;
+    private final ApplicationEventPublisher applicationEventPublisher;
+    private final ConnectingJourneyService connectingJourneyService;
 
     public ApplicationContext() {
         connectionManager = new DatabaseConnectionManager();
@@ -110,6 +120,8 @@ public class ApplicationContext {
         berthDAO = new MySQLBerthDAO();
         passwordResetDAO = new MySQLPasswordResetDAO();
         passwordHasher = new Argon2PasswordHasher();
+        eventExecutor = new EventExecutor();
+        applicationEventPublisher = new ApplicationEventPublisher(eventExecutor);
 
         Dotenv dotenv = Dotenv.configure().directory(".").filename(".env").load();
 
@@ -121,6 +133,8 @@ public class ApplicationContext {
 
         if (smtpHost == null || smtpHost.isBlank() || smtpPort == null || smtpPort.isBlank()|| smtpUsername == null || smtpUsername.isBlank()|| smtpPassword == null || smtpPassword.isBlank()|| smtpFrom == null || smtpFrom.isBlank()) throw new IllegalStateException("SMTP configuration is incomplete in .env");
         emailService = new EmailService(smtpHost, Integer.parseInt(smtpPort), smtpUsername, smtpPassword, smtpFrom);
+        applicationEventPublisher.register(BookingCreatedEvent.class,new EmailNotificationListener(connectionManager, bookingDAO, bookingPassengerDAO, userDAO, emailService));
+        applicationEventPublisher.register(PaymentProcessedEvent.class,new PaymentNotificationListener(emailService, userDAO, connectionManager));
 
         FareStrategy standardFareStrategy = new StandardFareStrategy();
         FareStrategy peakFareStrategy = new PeakFareStrategy(standardFareStrategy);
@@ -133,13 +147,14 @@ public class ApplicationContext {
         stationService = new StationService(connectionManager, stationDAO, sessionManager);
         trainRunService = new TrainRunService(connectionManager, transactionManager, trainRunDAO, sessionManager);
         coachBerthManagementService = new CoachBerthManagementService(transactionManager, coachDAO, berthDAO, trainDAO, sessionManager);
-        bookingService = new BookingService(trainDAO, transactionManager, passengerDAO, bookingPassengerDAO, bookingDAO, fareService, seatAllocationDAO, sessionManager);
-        paymentService = new PaymentService(transactionManager, bookingDAO, paymentDAO, new MockPaymentGateway(), sessionManager);
+        bookingService = new BookingService(trainDAO, transactionManager, passengerDAO, bookingPassengerDAO, bookingDAO, fareService, seatAllocationDAO, sessionManager, applicationEventPublisher);
+        paymentService = new PaymentService(transactionManager, bookingDAO, paymentDAO, new MockPaymentGateway(), sessionManager, applicationEventPublisher);
         cancellationService = new CancellationService(transactionManager, bookingDAO, bookingPassengerDAO, seatAllocationDAO, reservationPromotionService, sessionManager);
         bookingExpiryService = new BookingExpiryService(transactionManager, bookingDAO, bookingPassengerDAO, seatAllocationDAO, reservationPromotionService);
         passengerProfileService = new PassengerProfileService(passengerDAO, transactionManager, sessionManager);
         userManagementService = new UserManagementService(userDAO, transactionManager, sessionManager);
         passwordResetService = new PasswordResetService(userDAO, passwordResetDAO, passwordHasher, emailService, transactionManager);
+        connectingJourneyService = new ConnectingJourneyService(trainService, stationService);
     }
 
     public void start() {
@@ -151,6 +166,7 @@ public class ApplicationContext {
         } 
         finally {
             scheduler.stop();
+            eventExecutor.close();
         }
     }
 
@@ -224,5 +240,9 @@ public class ApplicationContext {
 
     public PasswordResetService getPasswordResetService() {
         return passwordResetService;
+    }
+
+    public ConnectingJourneyService getConnectingJourneyService() {
+        return connectingJourneyService;
     }
 }

@@ -12,6 +12,8 @@ import org.slf4j.LoggerFactory;
 import com.railx.dao.BookingDAO;
 import com.railx.dao.PaymentDAO;
 import com.railx.database.TransactionManager;
+import com.railx.event.ApplicationEventPublisher;
+import com.railx.event.payment.PaymentProcessedEvent;
 import com.railx.model.Booking;
 import com.railx.model.Payment;
 import com.railx.model.enums.BookingStatus;
@@ -26,13 +28,15 @@ public class PaymentService {
     private final PaymentDAO paymentDAO;
     private final PaymentGateway paymentGateway;
     private final SessionManager sessionManager;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
-    public PaymentService(TransactionManager transactionManager, BookingDAO bookingDAO, PaymentDAO paymentDAO, PaymentGateway paymentGateway, SessionManager sessionManager) {
+    public PaymentService(TransactionManager transactionManager, BookingDAO bookingDAO, PaymentDAO paymentDAO, PaymentGateway paymentGateway, SessionManager sessionManager, ApplicationEventPublisher applicationEventPublisher) {
         this.transactionManager = transactionManager;
         this.bookingDAO = bookingDAO;
         this.paymentDAO = paymentDAO;
         this.paymentGateway = paymentGateway;
         this.sessionManager = sessionManager;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     public Payment processPayment(Long bookingId, PaymentMethod paymentMethod, String idempotencyKey) throws SQLException {
@@ -85,7 +89,13 @@ public class PaymentService {
                 if (bookingDAO.updateBookingStatus(connection, bookingId, BookingStatus.CONFIRMED) != 1) throw new SQLException("Failed to confirm booking");
             }
             transactionManager.commit(connection);
-
+            try {
+                applicationEventPublisher.publish(new PaymentProcessedEvent(payment.getId(),bookingId,userId,payment.getTransactionReference(),payment.getAmount(),payment.getPaymentMethod(),payment.getPaymentStatus()));
+                logger.info("Payment event published. User ID: {}", userId);
+            }
+            catch (RuntimeException e) {
+                logger.error("Failed to publish payment event. Payment ID: {}", payment.getId(), e);
+            }
             return payment;
         } 
         catch (SQLException | RuntimeException e) {

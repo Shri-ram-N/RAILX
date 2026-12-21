@@ -2,6 +2,7 @@ package com.railx.presentation.cli;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
@@ -13,6 +14,7 @@ import java.util.UUID;
 import com.railx.dto.BookingPassengerResponseDTO;
 import com.railx.dto.BookingRequestDTO;
 import com.railx.dto.BookingResponseDTO;
+import com.railx.dto.ConnectingJourneyDTO;
 import com.railx.dto.PassengerDTO;
 import com.railx.dto.TrainRouteStopDTO;
 import com.railx.dto.TrainSearchRequestDTO;
@@ -34,6 +36,7 @@ import com.railx.service.cancellation.CancellationService;
 import com.railx.service.passenger.PassengerProfileService;
 import com.railx.service.payment.PaymentService;
 import com.railx.service.station.StationService;
+import com.railx.service.train.ConnectingJourneyService;
 import com.railx.service.train.TrainService;
 import com.railx.util.DashboardUtils;
 import com.railx.util.DateFormats;
@@ -48,8 +51,9 @@ public class PassengerMenu {
     private final PaymentService paymentService;
     private final PassengerProfileService passengerProfileService;
     private final CancellationService cancellationService;
+    private final ConnectingJourneyService connectingJourneyService;
 
-    public PassengerMenu(MenuRenderer menuRenderer, InputRenderer inputRenderer, AuthService authService, TrainService trainService, StationService stationService, BookingService bookingService, PaymentService paymentService, PassengerProfileService passengerProfileService,CancellationService cancellationService) {
+    public PassengerMenu(MenuRenderer menuRenderer, InputRenderer inputRenderer, AuthService authService, TrainService trainService, StationService stationService, BookingService bookingService, PaymentService paymentService, PassengerProfileService passengerProfileService,CancellationService cancellationService, ConnectingJourneyService connectingJourneyService) {
         this.menuRenderer = menuRenderer;
         this.inputRenderer = inputRenderer;
         this.authService = authService;
@@ -59,6 +63,7 @@ public class PassengerMenu {
         this.paymentService = paymentService;
         this.passengerProfileService = passengerProfileService;
         this.cancellationService = cancellationService;
+        this.connectingJourneyService = connectingJourneyService;
     }
 
     public void show() throws IOException {
@@ -137,15 +142,25 @@ public class PassengerMenu {
 
             List<TrainSearchResponseDTO> trains = trainService.searchTrains(request);
 
-            if (trains.isEmpty()) {
-                inputRenderer.printMsg("No trains found for the selected journey.");
+            if (!trains.isEmpty()) {
+                displaySearchResults(trains);
+                viewTrainRoute(trains);
                 return;
             }
 
-            displaySearchResults(trains);
-            viewTrainRoute(trains);
+            inputRenderer.printMsg("No direct trains found.");
+            inputRenderer.printMsg("Searching connecting journeys...");
 
-        } 
+            List<ConnectingJourneyDTO> connectingJourneys = connectingJourneyService.findConnectingJourneys(request);
+
+            if (connectingJourneys.isEmpty()) {
+                inputRenderer.printMsg("No direct or connecting journeys found.");
+                return;
+            }
+
+            displayConnectingJourneys(connectingJourneys);
+
+        }
         catch (RuntimeException e) {
             inputRenderer.printMsg("Train search failed: " + e.getMessage());
         }
@@ -310,9 +325,19 @@ public class PassengerMenu {
             List<TrainSearchResponseDTO> trains = trainService.searchTrains(request);
 
             if (trains.isEmpty()) {
-                inputRenderer.printMsg("No trains found for the selected journey.");
-                inputRenderer.printMsg("Please verify your source, destination and journey date.");
+                inputRenderer.printMsg("No direct trains found.");
+                inputRenderer.printMsg("Searching connecting journeys...");
+
+                List<ConnectingJourneyDTO> connectingJourneys = connectingJourneyService.findConnectingJourneys(request);
+
+                if (connectingJourneys.isEmpty()) {
+                    inputRenderer.printMsg("No direct or connecting journeys found.");
+                    return;
+                }
+
+                displayConnectingJourneys(connectingJourneys);
                 inputRenderer.printMsg("");
+                inputRenderer.printMsg("Connecting journey booking is not supported yet.");
                 return;
             }
 
@@ -498,6 +523,57 @@ public class PassengerMenu {
                 inputRenderer.printMsg("Please enter a valid number.");
             }
         }
+    }
+
+    private void displayConnectingJourneys(List<ConnectingJourneyDTO> journeys) {
+        inputRenderer.startNewLine();
+        printHeader("RAILX | CONNECTING JOURNEYS");
+
+        inputRenderer.printMsg("");
+        inputRenderer.printMsg(journeys.size() + " JOURNEY OPTIONS AVAILABLE");
+        inputRenderer.printMsg("");
+        inputRenderer.printMsg(journeys.get(0).getFirstResponse().getSourceStationName() + "  ->  " + journeys.get(0).getSecondResponse().getDestinationStationName());
+
+        for (int i=0;i<journeys.size();i++) {
+            ConnectingJourneyDTO journey = journeys.get(i);
+
+            TrainSearchResponseDTO first = journey.getFirstResponse();
+            TrainSearchResponseDTO second = journey.getSecondResponse();
+
+            inputRenderer.printMsg("");
+            inputRenderer.printMsg(CLIDesign.TOP);
+            inputRenderer.printMsg(CLIDesign.heading("OPTION " + String.format("%02d", i + 1) + " | TOTAL JOURNEY: " + formatDuration(journey.getTotalJourneyDuration())));
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+
+            inputRenderer.printMsg("FIRST LEG");
+            inputRenderer.printMsg(first.getTrainNumber() + " | " + first.getTrainName());
+            inputRenderer.printMsg("");
+
+            inputRenderer.printMsg("DEPARTURE                                      ARRIVAL");
+            inputRenderer.printMsg(String.format("%-46s %s",formatDateTime(first.getDepartureDatetime()),formatDateTime(first.getArrivalDatetime())));
+            inputRenderer.printMsg(String.format("%-46s %s",first.getSourceStationCode() + " - " + first.getSourceStationName(),first.getDestinationStationCode() + " - " + first.getDestinationStationName()));
+
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+            inputRenderer.printMsg("TRANSFER AT " + journey.getTransferStationName().toUpperCase());
+            inputRenderer.printMsg("Waiting time: " + formatDuration(journey.getTransferDuration()));
+            inputRenderer.printMsg(CLIDesign.DIVIDER);
+
+            inputRenderer.printMsg("SECOND LEG");
+            inputRenderer.printMsg(second.getTrainNumber() + " | " + second.getTrainName());
+            inputRenderer.printMsg("");
+
+            inputRenderer.printMsg("DEPARTURE                                      ARRIVAL");
+            inputRenderer.printMsg(String.format("%-46s %s",formatDateTime(second.getDepartureDatetime()),formatDateTime(second.getArrivalDatetime())));
+            inputRenderer.printMsg(String.format("%-46s %s",second.getSourceStationCode() + " - " + second.getSourceStationName(),second.getDestinationStationCode() + " - " + second.getDestinationStationName()));
+
+            inputRenderer.printMsg(CLIDesign.BOTTOM);
+        }
+    }
+
+    private String formatDuration(Duration duration) {
+        long hours = duration.toHours();
+        long minutes = duration.toMinutesPart();
+        return hours + "h " + minutes + "m";
     }
 
     private PaymentMethod selectPaymentMethod() throws IOException {

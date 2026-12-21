@@ -28,6 +28,8 @@ import com.railx.dto.PassengerDTO;
 import com.railx.dto.SeatAllocationResponseDTO;
 import com.railx.dto.TrainRouteStopDTO;
 import com.railx.dto.TrainSearchResponseDTO;
+import com.railx.event.ApplicationEventPublisher;
+import com.railx.event.booking.BookingCreatedEvent;
 import com.railx.model.Berth;
 import com.railx.model.Booking;
 import com.railx.model.BookingPassenger;
@@ -52,8 +54,9 @@ public class BookingService {
     private final FareService fareService;
     private final SeatAllocationDAO seatAllocationDAO;
     private final SessionManager sessionManager;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
-    public BookingService(TrainDAO trainDAO, TransactionManager transactionManager, PassengerDAO passengerDAO, BookingPassengerDAO bookingPassengerDAO, BookingDAO bookingDAO, FareService fareService, SeatAllocationDAO seatAllocationDAO, SessionManager sessionManager) {
+    public BookingService(TrainDAO trainDAO, TransactionManager transactionManager, PassengerDAO passengerDAO, BookingPassengerDAO bookingPassengerDAO, BookingDAO bookingDAO, FareService fareService, SeatAllocationDAO seatAllocationDAO, SessionManager sessionManager, ApplicationEventPublisher applicationEventPublisher) {
         this.trainDAO = trainDAO;
         this.transactionManager = transactionManager;
         this.passengerDAO = passengerDAO;
@@ -62,6 +65,7 @@ public class BookingService {
         this.fareService = fareService;
         this.seatAllocationDAO = seatAllocationDAO;
         this.sessionManager = sessionManager;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     private void validateBookingRequest(BookingRequestDTO request) {
@@ -145,7 +149,9 @@ public class BookingService {
 
                 Booking booking = new Booking();
 
-                booking.setPnr(PnrGenerator.generate());
+                String pnr = PnrGenerator.generate();
+
+                booking.setPnr(pnr);
                 booking.setUserId(userId);
                 booking.setTrainRunId(request.getTrainRunId());
                 booking.setSourceStopId(request.getSourceStopId());
@@ -187,6 +193,8 @@ public class BookingService {
                 BookingResponseDTO response = new BookingResponseDTO(bookingId, booking.getPnr(), trainDetails.getTrainName(), trainDetails.getSourceStationName(), trainDetails.getDestinationStationName(), passengerDetails, booking.getTotalFare(), booking.getBookingStatus(), booking.getPaymentStatus(), journeyDate, booking.getTravelClass());
                 transactionManager.commit(connection);
                 logger.info("Booking completed successfully. PNR: {}, User ID: {}",booking.getPnr(), userId);
+                applicationEventPublisher.publish(new BookingCreatedEvent(bookingId, pnr, userId));
+                logger.info("Booking event published. User ID: {}", userId);
                 return response;
 
             } 

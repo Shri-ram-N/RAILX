@@ -40,7 +40,7 @@ public class CLIApplication {
 
             AuthMenu authMenu = new AuthMenu(context.getAuthService(),context.getPasswordResetService(),menuRenderer,inputRenderer);
 
-            PassengerMenu passengerMenu = new PassengerMenu(menuRenderer, inputRenderer, context.getAuthService(),context.getTrainService(), context.getStationService(),context.getBookingService(), context.getPaymentService(),context.getPassengerProfileService(), context.getCancellationService());
+            PassengerMenu passengerMenu = new PassengerMenu(menuRenderer, inputRenderer, context.getAuthService(),context.getTrainService(), context.getStationService(),context.getBookingService(), context.getPaymentService(),context.getPassengerProfileService(), context.getCancellationService(), context.getConnectingJourneyService());
 
             UserManagementMenu userManagementMenu = new UserManagementMenu(menuRenderer, inputRenderer, context.getUserManagementService());
 
